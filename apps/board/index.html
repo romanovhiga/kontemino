@@ -228,6 +228,9 @@ textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
 .tl.is-compact .blk-th,.tl.is-compact .blk-h,.tl.is-compact .ckeys,.tl.is-compact .aclip canvas,.tl.is-compact .aname,.tl.is-compact .ah{display:none}
 .tl.is-compact .pnl+.pnl{border-left:1px solid var(--mute)}
 .tl.is-compact .alane{height:14px;touch-action:none;cursor:ew-resize}
+/* Windows Chrome / Edge pan the page with a pen drag wherever touch-action allows it (and cancel the drag): while a pen hovers
+   over the timeline, the browser may not pan there at all. Fingers keep pan-x (set back as soon as a finger touches). */
+.tl.is-pen .track,.tl.is-pen .alane,.tl.is-pen .aclip{touch-action:none}
 .tl.is-compact .alane[data-t="0"]{top:48px}
 .tl.is-compact .alane[data-t="1"]{top:62px}
 .tl.is-compact .aclip{top:2px;bottom:2px;border-radius:3px;cursor:ew-resize}
@@ -464,7 +467,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.19.4';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.19.5';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -2283,6 +2286,18 @@ const marqEl = document.createElement('div'); marqEl.className = 'amarq'; marqEl
 // iPad: keep an Apple Pencil drag on the lanes from scrolling the timeline (it would cancel a clip drag or range selection);
 // a finger still scrolls. Touch.touchType is 'stylus' for the Pencil in Safari.
 for (const lane of lanes) lane.addEventListener('touchstart', e => { if (!tlCompact && [...e.changedTouches].some(t => t.touchType === 'stylus')) e.preventDefault(); }, { passive: false });
+// Windows pen: Chrome / Edge treat a pen drag like a finger and pan wherever touch-action allows it, which cancels a clip or
+// panel drag (pointercancel). A pen reports hover before it touches, so switch the timeline to touch-action: none while a pen
+// is over it (.is-pen); a finger touch or the pen leaving switches back, so fingers still scroll.
+{
+  const tlEl = $('#tl'), setPen = on => tlEl.classList.toggle('is-pen', on);
+  tlEl.addEventListener('pointerover', e => { if (e.pointerType === 'pen') setPen(true); else if (e.pointerType === 'touch') setPen(false); });
+  tlEl.addEventListener('pointerdown', e => { if (e.pointerType === 'pen') setPen(true); else if (e.pointerType === 'touch') setPen(false); }, true);
+  tlEl.addEventListener('pointerleave', e => { if (e.pointerType === 'pen' && !ad && !tl) setPen(false); });
+  document.addEventListener('pointerover', e => { if (e.pointerType === 'pen' && !ad && !tl && !tlEl.contains(e.target)) setPen(false); });   // after a drag that ended outside
+  // Windows pen press-and-hold = right click: no context menu on the timeline while dragging with it
+  tlEl.addEventListener('contextmenu', e => { if (ad || tl || e.pointerType === 'pen') e.preventDefault(); });
+}
 for (const lane of lanes){
   // fingers do nothing on the audio lanes either (no clip drag, trim, select or mute), as on the cut row; a finger drag scrolls
   lane.addEventListener('pointerdown', e => {
