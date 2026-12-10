@@ -464,7 +464,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.19.3';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.19.4';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -2034,7 +2034,7 @@ track.addEventListener('pointerdown', e => {
   if (pnl && e.target.closest('[data-h]')){
     e.preventDefault(); e.stopPropagation(); track.setPointerCapture(e.pointerId);
     tl = { mode: 'resize', pid, pid0: e.pointerId, x0: e.clientX, f0: loc(pid).p.frames, A: audioAnchors() };
-    if (pid !== selPid) selectPanel(pid, false);
+    if (pid !== selPid) selectPanel(pid, false, true);   // never scroll to the panel's head: the grabbed tail must stay under the pointer
     return;
   }
   tl = { mode: 'press', pid, cutId, pid0: e.pointerId, x0: e.clientX, y0: e.clientY, type: e.pointerType, blk };
