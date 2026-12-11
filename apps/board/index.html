@@ -126,6 +126,8 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .paper{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:var(--paper);box-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 30px rgba(20,30,40,.14)}
 .paper canvas,.paper img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 .paper img{transform-origin:50% 50%}
+.paper canvas.onion{opacity:.2}
+.paper.playing canvas.onion{display:none}
 .scr{position:absolute;pointer-events:none}
 .scr.is-big{outline:1.5px solid rgba(42,118,184,.55)}
 .pedge{position:absolute;outline:1px dashed rgba(110,120,130,.7);pointer-events:none}
@@ -344,6 +346,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
       <span class="spacer"></span>
       <button class="btn" id="tFlip" type="button" title="このパネルの絵をカメラの枠の中央を軸に左右反転する(もう一度押すと戻る)">反転</button>
       <label class="chk" title="画面を縦横に3等分する線と中央の十字"><input type="checkbox" id="tSafe" checked>3分割線</label>
+      <label class="chk" title="オニオンスキン: 同じカットの前のパネル(水色)と後のパネル(緑)の線を薄く表示します。再生中は出ません"><input type="checkbox" id="tOnion">オニオン</label>
       <label class="chk" title="画面の外の暗い部分を白くして、枠の外にも描けるようにします。PDFには画用紙とカメラの枠の範囲が出ます"><input type="checkbox" id="tOut">枠外を表示</label>
       <button class="btn" id="tFit" type="button" title="紙全体を表示(回転も戻す)">全体</button>
       <button class="btn icon" id="tSheet" type="button" aria-expanded="true" title="右の欄を隠す" aria-label="右の欄を隠す"><svg viewBox="0 0 16 16" fill="currentColor" id="sheetIco"><path d="M5 3l7 5-7 5z"/></svg></button>
@@ -351,6 +354,8 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
     <div class="stage" id="stage">
       <div class="paper" id="paper">
         <img id="bgImg" alt="" hidden>
+        <canvas id="cvOnP" class="onion" width="960" height="540" aria-hidden="true"></canvas>
+        <canvas id="cvOnN" class="onion" width="960" height="540" aria-hidden="true"></canvas>
         <canvas id="cvFill" width="960" height="540" aria-hidden="true"></canvas>
         <canvas id="cvLine" width="960" height="540" aria-label="カットの絵"></canvas>
         <canvas id="cvLive" width="960" height="540" aria-hidden="true"></canvas>
@@ -467,7 +472,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.19.5';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.20.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -1095,7 +1100,28 @@ function renderInto(fcv, lcv, st, hidden){
   for (const s of st.fill) if (!hidden || !hidden.has(s)) drawStrokeTo(f, s);
   for (const s of st.line) if (!hidden || !hidden.has(s)) drawStrokeTo(l, s);
 }
-function renderLayers(){ renderInto(cvFill, cvLine, Ed.st()); }
+function renderLayers(){ renderInto(cvFill, cvLine, Ed.st()); renderOnion(); }
+/* Onion skin: the line layer of the previous / next panel of the same cut, drawn in one colour between the 下絵 and the
+   drawing (canvas opacity .2). Neighbours are not edited while this panel is shown, so it is redrawn only when they,
+   the paper area or the resolution change. */
+let showOnion = true;
+try { showOnion = localStorage.getItem('konte.onion') !== '0'; } catch {}
+const ONION = { prev: '#1e9bff', next: '#14b450' };
+let onionKey = '';
+function renderOnion(){
+  const L = showOnion && Ed.id ? loc(Ed.id) : null;
+  const nb = [[cvOnP, L && L.c.panels[L.pi - 1], ONION.prev], [cvOnN, L && L.c.panels[L.pi + 1], ONION.next]];
+  const key = nb.map(([, p]) => p ? p.id : '').join() + '|' + [PG.x, PG.y, PG.w, PG.h, resK].join();
+  const sts = nb.map(([, p]) => p ? artOf(p.id) : null);
+  if (key === onionKey && sts.every((st, i) => st === renderOnion.sts[i])) return;
+  onionKey = key; renderOnion.sts = sts;
+  nb.forEach(([cv, p, col], i) => {
+    cv.hidden = !p; if (!p){ cv.width = cv.height = 1; return; }
+    setCanvasRes(cv); clearCv(cv); const c = layerCtx(cv), st = sts[i];
+    c.fillStyle = col; for (const s of st.line) c.fill(strokePath(s));
+  });
+}
+renderOnion.sts = [];
 // Follow the edited panel's paper size (re-lays out and shows the whole paper when it changes).
 function refreshPaper(keepView){ const pg = editArea(project && curPanel()); if (sameRect(pg, PG)){ PG = pg; return false; } PG = pg; layoutPaper(); resK = Math.min(resK, maxRes()); if (!keepView) fitView(); return true; }
 
@@ -1869,7 +1895,7 @@ async function play(){
   const withAudio = allClips().length > 0; const ctx = withAudio ? audioCtx() : null; if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
   const total = totalFrames(); if (playhead >= total - 1) playhead = 0;
   await ensureBgAll(); await ensureFonts(allText());
-  playing = true; pv.hidden = false; $('#playTag').hidden = false; playF0 = playhead; lastDrawn = -1;
+  playing = true; pv.hidden = false; paper.classList.add('playing'); $('#playTag').hidden = false; playF0 = playhead; lastDrawn = -1;
   // show the screen in the middle at its usual size while playing; the view comes back when playback stops
   playView = { s: view.s, tx: view.tx, ty: view.ty, rot: view.rot }; view.s = 1; view.tx = 0; view.ty = 0; view.rot = 0; applyView();
   $('#cutTag').hidden = true; renderHint();
@@ -1886,7 +1912,7 @@ function tick(now){
   placePlayhead(true); renderTC(); requestAnimationFrame(tick);
 }
 function stopPlay(){
-  if (!playing) return; playing = false; stopAudio(); pv.hidden = true; $('#playTag').hidden = true;
+  if (!playing) return; playing = false; stopAudio(); pv.hidden = true; paper.classList.remove('playing'); $('#playTag').hidden = true;
   const e = at(playhead); if (e.p.id !== selPid) selectPanel(e.p.id, false);
   if (playView){ Object.assign(view, playView); playView = null; applyView(); }
   $('#cutTag').hidden = false; renderHint();
@@ -2862,6 +2888,11 @@ tlInner.addEventListener('pointermove', e => { if (tlScrub === e.pointerId){ e.s
 for (const t of ['pointerup', 'pointercancel']) tlInner.addEventListener(t, e => { if (tlScrub === e.pointerId){ e.stopPropagation(); tlScrub = null; } }, true);
 // #safe is an <svg>: it has no .hidden property, so toggle the attribute (the [hidden] rule hides it)
 $('#tSafe').onchange = e => { $('#safe').toggleAttribute('hidden', !e.target.checked); };
+$('#tOnion').checked = showOnion;
+$('#tOnion').onchange = e => {
+  showOnion = e.target.checked; try { localStorage.setItem('konte.onion', showOnion ? '1' : '0'); } catch {}
+  renderOnion();
+};
 $('#tOut').checked = showOut;
 $('#tOut').onchange = e => {
   showOut = e.target.checked; try { localStorage.setItem('konte.outside', showOut ? '1' : '0'); } catch {}
