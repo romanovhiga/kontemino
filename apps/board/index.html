@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="kontemino">
@@ -35,6 +35,8 @@
   --blue:#6aaee8; --blue-soft:#1d3348; --red:#ef6a5e; --red-soft:#3a201e; --block:#212931; --track:#141a20; --aclip:#1d3527; --aclip-b:#3f7a58; --wave:#7fd0a1; color-scheme:dark }
 
 html,body{height:100%}
+/* iPad Safari: no page zoom from a double tap or a pinch outside the stage (the stage is touch-action:none and handles its own gestures) */
+html{touch-action:pan-x pan-y}
 body{background:var(--desk);color:var(--ink);font-family:var(--f-ui);font-size:14px;display:flex;flex-direction:column;overflow:hidden}
 button,input,textarea,select{font:inherit;color:inherit}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -472,7 +474,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.20.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.20.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -1753,7 +1755,7 @@ stage.addEventListener('wheel', e => {
   if (n) zoomAt(x, y, zoomStep(view.s, -n));
 }, { passive: false });
 // keep Safari from zooming the whole page with a pinch (the stage handles pinches itself)
-for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
 stage.addEventListener('contextmenu', e => e.preventDefault());
 
 function segsCross(ax, ay, bx, by, cx, cy, dx, dy){
