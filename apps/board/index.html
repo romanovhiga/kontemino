@@ -140,6 +140,19 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .stage-hint{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--mute);pointer-events:none}
 .cut-tag{position:absolute;left:12px;top:10px;display:flex;flex-direction:column;gap:3px;font:600 16px/1.1 var(--f-num);color:var(--ink);background:var(--raise);border:1px solid var(--line);padding:5px 9px;border-radius:7px;pointer-events:none;opacity:.85;white-space:nowrap;z-index:1;max-width:calc(100% - 24px);overflow:hidden}
 .cut-tag .tag-sc{font:700 12px/1.2 var(--f-ui);color:var(--red);overflow:hidden;text-overflow:ellipsis}
+.cutnav{position:absolute;right:0;top:50%;transform:translateY(-50%);width:34px;height:min(calc(var(--n,1) * 9px + 16px), calc(100% - 132px));padding:8px 0;box-sizing:border-box;z-index:2;cursor:pointer;touch-action:none}
+.cutnav-in{position:relative;height:100%;pointer-events:none}
+.cutnav i{position:absolute;right:8px;width:10px;height:2px;margin-top:-1px;border-radius:1px;background:var(--mute);opacity:.55}
+.cutnav.dense i{height:1px;margin-top:0}
+.cutnav i.sc{width:18px;background:#e8892b;opacity:1}
+.cutnav i.cur{background:var(--red);opacity:1}
+.cutnav i.hov{opacity:1;box-shadow:0 0 0 1px var(--ink)}
+.cutnav-tip{position:absolute;right:38px;transform:translateY(-50%);display:flex;flex-direction:column;gap:3px;padding:4px;background:var(--raise);border:1px solid var(--line);border-radius:7px;box-shadow:0 4px 14px rgba(0,0,0,.18);pointer-events:none;z-index:5;font:600 11px/1.2 var(--f-num);color:var(--ink);white-space:nowrap}
+.cutnav-tip::after{content:'';position:absolute;right:-5px;top:50%;width:8px;height:8px;margin-top:-4px;background:var(--raise);border:1px solid var(--line);border-width:1px 1px 0 0;transform:rotate(45deg)}
+.cutnav-tip .th{width:128px;height:72px;background:var(--paper);border-radius:3px;object-fit:cover;display:block}
+.cutnav-tip .th:not([src]){visibility:hidden;height:0}
+.cutnav-tip span{padding:0 2px}
+.cutnav-tip .sc{color:#e8892b;font-family:var(--f-ui);font-weight:700}
 .play-tag{position:absolute;right:12px;top:10px;font:600 12px var(--f-num);color:var(--red);background:var(--raise);border:1px solid var(--line);padding:3px 8px;border-radius:99px}
 
 /* sheet */
@@ -376,6 +389,8 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
       <div class="stage-hint" id="stageHint">ホイールで拡大縮小 · Shift+ドラッグか中ボタンで紙を動かす · C・Vで回転</div>
       <div class="cut-tag" id="cutTag" aria-live="polite"><span class="tag-sc" id="tagScene"></span><span id="tagCut">1-1 (3+0)</span></div>
       <div class="play-tag" id="playTag" hidden>PLAY</div>
+      <div class="cutnav" id="cutNav" aria-label="カット一覧(クリックでそのカットへ移動)"><div class="cutnav-in" id="cutNavIn"></div></div>
+      <div class="cutnav-tip" id="cutNavTip" hidden><img class="th" alt=""><span class="sc"></span><span class="no"></span></div>
     </div>
     <div class="tl" id="tl">
       <div class="transport">
@@ -474,7 +489,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.20.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.21.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -1039,6 +1054,7 @@ async function refreshThumb(id){
   const url = await ensureThumb(id);
   const box = $(`.pnl[data-id="${id}"] .blk-th`); if (!box || !url) return;
   box.innerHTML = `<img alt="" src="${url}">`;
+  if (navHov >= 0 && project.cuts[navHov] && project.cuts[navHov].panels[0].id === id) cutNavTip.querySelector('.th').src = url;
 }
 
 /* ---------- editor ---------- */
@@ -1564,7 +1580,7 @@ function tapEnd(e){
   else if (g.n === 3) setTool(Ed.tool === 'eraser' ? lastDrawTool : 'eraser');
 }
 stage.addEventListener('pointerdown', e => {
-  if (e.target.closest('.selbar')) return;
+  if (e.target.closest('.selbar') || (e.target.closest('.cutnav') && e.pointerType !== 'touch')) return;
   if (playing) stopPlay();
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
   try { stage.setPointerCapture(e.pointerId); } catch {}
@@ -1910,7 +1926,7 @@ function tick(now){
   const total = totalFrames(); const f = playF0 + Math.floor(playPos(now));
   if (f >= total){ playhead = total - 1; stopPlay(); return; }
   playhead = f;
-  if (f !== lastDrawn){ const e = at(f); drawFrame(pvCtx, e, f, project.overlay); lastDrawn = f; }
+  if (f !== lastDrawn){ const e = at(f); drawFrame(pvCtx, e, f, project.overlay); lastDrawn = f; navCur(project.cuts.indexOf(e.c)); }
   placePlayhead(true); renderTC(); requestAnimationFrame(tick);
 }
 function stopPlay(){
@@ -1920,6 +1936,60 @@ function stopPlay(){
   $('#cutTag').hidden = false; renderHint();
   renderTransport();
 }
+
+/* ---------- cut navigator: one short line per cut on the stage's right edge (like a document outline bar) ----------
+   Scene starts are longer and orange, the current cut is red. Pen hover / mouse over shows the cut name and the
+   first panel's thumbnail to the left; a click jumps to the cut's head. Fingers pass through (palm rejection). */
+const cutNav = $('#cutNav'), cutNavIn = $('#cutNavIn'), cutNavTip = $('#cutNavTip');
+let navSig = '', navCi = -1, navHov = -1;
+function buildCutNav(){
+  const n = project.cuts.length, sig = project.cuts.map((c, ci) => c.id + (ci === 0 || c.scene ? '*' : '')).join(',');
+  if (sig !== navSig){
+    navSig = sig; cutNav.style.setProperty('--n', n);
+    cutNavIn.innerHTML = project.cuts.map((c, ci) => `<i${ci === 0 || c.scene ? ' class="sc"' : ''} style="top:${(ci + .5) / n * 100}%"></i>`).join('');
+    navCi = -1; navHov = -1; const L = loc(selPid); if (L) navCur(L.ci);
+  }
+  cutNav.classList.toggle('dense', cutNavIn.clientHeight > 0 && cutNavIn.clientHeight / n < 4);
+  if (navHov >= 0) navTip(navHov);
+}
+function navCur(ci){
+  if (ci === navCi) return; const ls = cutNavIn.children;
+  if (ls[navCi]) ls[navCi].classList.remove('cur'); navCi = ci; if (ls[ci]) ls[ci].classList.add('cur');
+}
+function navIndex(e){
+  const r = cutNavIn.getBoundingClientRect(), n = project.cuts.length;
+  return clamp(Math.floor((e.clientY - r.top) / Math.max(1, r.height) * n), 0, n - 1);
+}
+function navTip(ci){
+  const ls = cutNavIn.children; if (ls[navHov] && navHov !== ci) ls[navHov].classList.remove('hov');
+  navHov = ci; const c = project.cuts[ci];
+  if (!c){ navHov = -1; cutNavTip.hidden = true; return; }
+  ls[ci] && ls[ci].classList.add('hov');
+  let scName = ''; if (ci === 0 || c.scene){ let k = 0; for (let i = 0; i < ci; i++) if (i === 0 || project.cuts[i].scene) k++; scName = sceneLabel(c.scene || { name: '' }, k); }
+  cutNavTip.querySelector('.sc').textContent = scName; cutNavTip.querySelector('.sc').hidden = !scName;
+  cutNavTip.querySelector('.no').textContent = `CUT ${ci + 1}  (${fmtSK(cutFrames(c))})`;
+  const pid = c.panels[0].id, t = thumbs.get(pid), img = cutNavTip.querySelector('.th');
+  if (t){ if (img.getAttribute('src') !== t.url) img.src = t.url; } else img.removeAttribute('src');
+  if (!thumbFresh(pid)) queueThumbs([pid]);
+  const sr = stage.getBoundingClientRect(), r = cutNavIn.getBoundingClientRect();
+  cutNavTip.hidden = false;
+  const y = r.top - sr.top + (ci + .5) / project.cuts.length * r.height, h = cutNavTip.offsetHeight / 2;
+  cutNavTip.style.top = clamp(y, h + 4, sr.height - h - 4) + 'px';
+}
+function navLeave(){ const ls = cutNavIn.children; if (ls[navHov]) ls[navHov].classList.remove('hov'); navHov = -1; cutNavTip.hidden = true; }
+cutNav.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch') return;
+  e.stopPropagation(); if (hover){ hover = null; drawOverlay(); } stage.style.cursor = '';
+  navTip(navIndex(e));
+});
+cutNav.addEventListener('pointerleave', navLeave);
+cutNav.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') return;   // fingers fall through to the stage (pan/zoom), like the timeline's palm rejection
+  e.stopPropagation(); e.preventDefault(); if (e.button) return;
+  const c = project.cuts[navIndex(e)]; if (!c) return;
+  if (act) cancelAct();
+  selectPanel(c.panels[0].id, true);
+});
 
 /* ---------- timeline ---------- */
 const tlScroll = $('#tlScroll'), tlInner = $('#tlInner'), track = $('#track'), ruler = $('#ruler'), phEl = $('#playhead'), dropEl = $('#drop');
@@ -1956,7 +2026,7 @@ function layoutTimeline(){
   // the ruler holds ticks only around the visible part; it is rebuilt just before the next frame when the zoom changes
   // or the view leaves that part (see updateRuler), not on every drag step
   rulerSecs = Math.ceil((width - PADL) / pps / 60) * 60;
-  layoutAudio(); placePlayhead(); renderTransport(); renderScenes();
+  layoutAudio(); placePlayhead(); renderTransport(); renderScenes(); buildCutNav();
 }
 let rulerSecs = 0, rulerDone = null;
 function updateRuler(){
@@ -1990,6 +2060,7 @@ function markSelected(){
   const L = loc(selPid);
   for (const b of track.querySelectorAll('.blk')) b.classList.toggle('is-sel', !!L && b.dataset.cut === L.c.id);
   for (const p of track.querySelectorAll('.pnl')) p.classList.toggle('is-sel', p.dataset.id === selPid);
+  if (L) navCur(L.ci);
 }
 function scrollToPanel(pid){
   const x0 = fx(panelStart(pid)), L = loc(pid); if (!L) return; const x1 = x0 + L.p.frames / FPS * pps;
