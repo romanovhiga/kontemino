@@ -409,6 +409,20 @@ async def main():
         await page.fill('#tbStab', '8'); await page.dispatch_event('#tbStab', 'input'); await page.click('#tbOk')
         check('確定 keeps it on the device', await ev("editBar === null && JSON.parse(localStorage.getItem('konte.tools')).pen.stab === 8 && stabK('pen', true) > .5"))
         await ev("toolCfg.pen.stab = 5; saveToolCfg()"); await page.keyboard.press('b')
+        # script viewer (0.22.0): Shift_JIS text, read-only, selectable, not in the zip, kept on the device
+        sp = tmp / 'script.txt'; sp.write_bytes(('○シーン1 教室\r\n' + '\r\n'.join(f'太郎「台詞{i}」' for i in range(200))).encode('shift_jis'))
+        check('script window closed with no script', await ev("$('#scriptWin').hidden && !$('#scriptBtn').hidden"))
+        await page.set_input_files('#fileScript', str(sp)); await page.wait_for_timeout(300)
+        check('script loaded (Shift_JIS) and shown', await ev("!$('#scriptWin').hidden && $('#scriptBody').textContent.startsWith('○シーン1 教室\\n太郎「台詞0」') && $('#scriptName').textContent === 'script.txt'"))
+        check('script window: left, ~2/5 wide, down to the stage bottom', await ev("(() => { const s = $('#stage').getBoundingClientRect(), w = $('#scriptWin').getBoundingClientRect(), b = $('#scriptBtn').getBoundingClientRect(); return w.left - s.left < 20 && Math.abs(w.width / s.width - .4) < .03 && s.bottom - w.bottom < 20 && w.top > b.bottom; })()"))
+        check('script scrolls', await ev("(() => { const b = $('#scriptBody'); b.scrollTop = 500; return b.scrollHeight > b.clientHeight && b.scrollTop > 0; })()"))
+        n0 = await ev('artOf(selPid).line.length')
+        wb = await page.locator('#scriptBody').bounding_box()
+        await page.mouse.move(wb['x'] + 20, wb['y'] + 40); await page.mouse.down(); await page.mouse.move(wb['x'] + 200, wb['y'] + 90, steps=5); await page.mouse.up()
+        check('dragging on the script selects text, does not draw', await ev("scriptSelected() && window.getSelection().toString().length > 0") and n0 == await ev('artOf(selPid).line.length'))
+        check('script is not editable', await ev("!$('#scriptBody').isContentEditable"))
+        await page.click('#scriptBtn'); check('icon closes the script', await ev("$('#scriptWin').hidden"))
+        await page.click('#scriptBtn'); check('icon opens it again', await ev("!$('#scriptWin').hidden"))
         sig = 'JSON.stringify([project.palette || null, project.cuts.map(c => [c.camera || null, c.panels.map(p => [p.frames, artOf(p.id).line.length, p.paper || null, artOf(p.id).bg ? [artOf(p.id).bg.type, roundUnder(bgTOf(artOf(p.id)))] : null]), c.scene || null]), allClips().map(x => [x.c.start, x.c.length])])'
         before = await ev(sig)
         check('名前を付けて保存 shown where the save dialog exists', await ev("!$('#bSaveAs').hidden"))
@@ -428,9 +442,11 @@ async def main():
         check('opening without the dialog forgets the file', await ev('fileHandle === null'))
         await page.reload(); await page.wait_for_selector('.pnl'); await page.wait_for_timeout(800)
         check('device storage reload', before == await ev(sig))
+        check('script kept on the device after reload', await ev("!$('#scriptWin').hidden && $('#scriptBody').textContent.includes('台詞199')"))
         import zipfile, json as _json
         with zipfile.ZipFile(z) as zf:
             names = zf.namelist(); pj = _json.loads(zf.read('project.json'))
+        check('script is not written into the zip', not any(n.endswith('.txt') for n in names) and '台詞' not in json.dumps(pj, ensure_ascii=False))
         unders = [p.get('under') for c in pj['cuts'] for p in c['panels'] if p.get('under')]
         check('下絵 saved in the zip', any(n.startswith('images/') and n.endswith('.png') for n in names) and len(unders) == 1 and unders[0]['w'] < 1920, str(unders))
         await ev("selectPanel(allPanels().find(p => artOf(p.id).bg).id, true)"); await page.click('#tImg'); await page.click('#bgDel')
