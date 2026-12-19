@@ -139,6 +139,17 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 #ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .stage-hint{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--mute);pointer-events:none}
 .cut-tag{position:absolute;left:12px;top:10px;display:flex;flex-direction:column;gap:3px;font:600 16px/1.1 var(--f-num);color:var(--ink);background:var(--raise);border:1px solid var(--line);padding:5px 9px;border-radius:7px;pointer-events:none;opacity:.85;white-space:nowrap;z-index:1;max-width:calc(100% - 24px);overflow:hidden}
+.lt-stack{position:absolute;left:12px;right:12px;top:10px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none;z-index:2}
+.lt-stack .cut-tag{position:static;max-width:100%}
+.script-btn{pointer-events:auto;display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid var(--line);border-radius:7px;background:var(--raise);color:var(--mute);opacity:.85;cursor:pointer;flex:none}
+.script-btn svg{width:16px;height:16px}
+.script-btn:hover{border-color:var(--blue);color:var(--ink);opacity:1}
+.script-btn[aria-pressed="true"]{background:var(--blue-soft);border-color:var(--blue);color:var(--blue);opacity:1}
+.script-win{pointer-events:auto;flex:1 1 0;min-height:80px;width:40%;min-width:220px;max-width:100%;display:flex;flex-direction:column;background:var(--raise);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.16);overflow:hidden;cursor:auto;touch-action:pan-y}
+.script-win[hidden]{display:none}
+.script-hd{flex:none;padding:5px 10px;border-bottom:1px solid var(--line);font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.script-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 14px 24px;font-size:14px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;cursor:text;touch-action:pan-y}
+.script-body.empty{color:var(--mute);font-size:13px}
 .cut-tag .tag-sc{font:700 12px/1.2 var(--f-ui);color:var(--red);overflow:hidden;text-overflow:ellipsis}
 .cutnav{position:absolute;right:0;top:50%;transform:translateY(-50%);width:34px;height:min(calc(var(--n,1) * 9px + 16px), calc(100% - 132px));padding:8px 0;box-sizing:border-box;z-index:2;cursor:pointer;touch-action:none}
 .cutnav-in{position:relative;height:100%;pointer-events:none}
@@ -335,6 +346,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
     <button class="btn" id="bOpen" type="button">開く</button>
     <button class="btn" id="bSave" type="button" title="プロジェクトを.zipで保存 (Ctrl+S)">保存</button>
     <button class="btn" id="bSaveAs" type="button" title="保存先とファイル名を選んで保存 (Ctrl+Shift+S)" hidden>名前を付けて保存</button>
+    <button class="btn" id="bScript" type="button" title="脚本(テキストファイル)を読み込んで、絵の欄の左に表示できるようにする。プロジェクトの.zipには入りません">脚本を読み込む</button>
     <span class="sep"></span>
     <button class="btn" id="bPdf" type="button" title="A4縦・5段の絵コンテをPDFで書き出す">PDF出力</button>
     <button class="btn primary" id="bMp4" type="button">MP4出力</button>
@@ -387,7 +399,11 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
       <div class="selbar cambar editbar" id="cutBar" role="toolbar" aria-label="カット" hidden><span id="cutInfo">CUT 1</span><button class="btn" id="cScene" type="button" aria-pressed="false" title="このカットからを新しいシーンにする(最初のカットは常にシーンの始まり)">シーンの始まり</button><button class="btn" id="cBefore" type="button" title="このカットの前に新しいカットを追加">＋ 前に追加</button><button class="btn" id="cAfter" type="button" title="このカットの後に新しいカットを追加">＋ 後に追加</button><button class="btn" id="cLeft" type="button">← 前へ移動</button><button class="btn" id="cRight" type="button">後へ移動 →</button><button class="btn" id="cSplit" type="button" title="選んでいるパネルから後ろを新しいカットにする">ここで分割</button><button class="btn" id="cMerge" type="button" title="このカットのパネルを前のカットの後ろにつなげる">前のカットと結合</button><button class="btn danger" id="cDel" type="button">カットを削除</button></div>
       <div class="selbar cambar editbar" id="audioBar" role="toolbar" aria-label="音声" hidden><span id="recInfo">録音ボタンで録音を始めます</span><button class="btn" id="aFile" type="button" title="音声ファイルを再生位置に読み込む">ファイル読み込み</button><button class="btn icon rec" id="aRec" type="button" title="録音を開始" aria-label="録音"><svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="5"/></svg></button><button class="btn icon" id="aPlay" type="button" title="録音した音声を確認" aria-label="再生" disabled><svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.8v10.4a.6.6 0 00.9.5l8.2-5.2a.6.6 0 000-1L4.9 2.3a.6.6 0 00-.9.5z"/></svg></button><button class="btn primary" id="aSave" type="button" title="録音した音声を再生位置に置く" disabled>保存</button></div>
       <div class="stage-hint" id="stageHint">ホイールで拡大縮小 · Shift+ドラッグか中ボタンで紙を動かす · C・Vで回転</div>
-      <div class="cut-tag" id="cutTag" aria-live="polite"><span class="tag-sc" id="tagScene"></span><span id="tagCut">1-1 (3+0)</span></div>
+      <div class="lt-stack">
+        <div class="cut-tag" id="cutTag" aria-live="polite"><span class="tag-sc" id="tagScene"></span><span id="tagCut">1-1 (3+0)</span></div>
+        <button class="script-btn" id="scriptBtn" type="button" aria-pressed="false" title="脚本を表示 / 閉じる" aria-label="脚本を表示"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M3.5 1.8h6l3 3v9.4h-9z"/><path d="M9.5 1.8v3h3"/><path d="M5.5 7.5h5M5.5 9.8h5M5.5 12.1h3.2" stroke-linecap="round"/></svg></button>
+        <div class="script-win" id="scriptWin" hidden><div class="script-hd"><span id="scriptName">脚本</span></div><div class="script-body" id="scriptBody"></div></div>
+      </div>
       <div class="play-tag" id="playTag" hidden>PLAY</div>
       <div class="cutnav" id="cutNav" aria-label="カット一覧(クリックでそのカットへ移動)"><div class="cutnav-in" id="cutNavIn"></div></div>
       <div class="cutnav-tip" id="cutNavTip" hidden><img class="th" alt=""><span class="sc"></span><span class="no"></span></div>
@@ -437,6 +453,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <input type="file" id="fileOpen" accept=".zip,application/zip" hidden>
 <input type="file" id="fileImg" accept="image/*" hidden>
+<input type="file" id="fileScript" accept=".txt,.text,.md,text/plain" hidden>
 <input type="file" id="fileAudio" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.flac,.opus" multiple hidden>
 <div class="tpl-ed" id="tplEd" hidden>
   <div class="tpl-bar">
@@ -489,7 +506,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.21.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.22.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -1580,7 +1597,7 @@ function tapEnd(e){
   else if (g.n === 3) setTool(Ed.tool === 'eraser' ? lastDrawTool : 'eraser');
 }
 stage.addEventListener('pointerdown', e => {
-  if (e.target.closest('.selbar') || (e.target.closest('.cutnav') && e.pointerType !== 'touch')) return;
+  if (e.target.closest('.selbar, .script-win, .script-btn') || (e.target.closest('.cutnav') && e.pointerType !== 'touch')) return;
   if (playing) stopPlay();
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
   try { stage.setPointerCapture(e.pointerId); } catch {}
@@ -3069,6 +3086,7 @@ document.addEventListener('keydown', e => {
   if (e.target.type === 'range' && e.key.startsWith('Arrow')) return;   // arrows move a focused slider
   if (mod && e.key.toLowerCase() === 'z'){ e.preventDefault(); undoAny(e.shiftKey); return; }
   if (mod && e.key.toLowerCase() === 'y'){ e.preventDefault(); undoAny(true); return; }
+  if (mod && e.key.toLowerCase() === 'c' && scriptSelected()) return;   // let the browser copy the selected script text
   if (mod && e.key.toLowerCase() === 'c' && Ed.sel){ e.preventDefault(); copySel(); return; }
   if (mod && e.key.toLowerCase() === 'v' && strokeClip && editBar !== 'bg'){ e.preventDefault(); pasteStrokes(); return; }
   if (mod) return;
@@ -3092,8 +3110,57 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Home'){ $('#pHome').click(); }
 });
 document.addEventListener('keyup', e => { if (e.key === 'Alt') altDown = false; });
-document.addEventListener('selectstart', e => { const el = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement; if (!el || !el.closest('input, textarea')) e.preventDefault(); });
+document.addEventListener('selectstart', e => { const el = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement; if (!el || !el.closest('input, textarea, .script-body')) e.preventDefault(); });
 window.addEventListener('blur', () => { altDown = false; });
+
+/* ---------- script (scenario) viewer ----------
+   A plain-text script shown read-only over the left of the stage, for copying lines into action memos / dialogue.
+   Kept on this device only (IndexedDB meta 'script'), never written into the project .zip. */
+const scriptBtn = $('#scriptBtn'), scriptWin = $('#scriptWin'), scriptBody = $('#scriptBody');
+let scriptDoc = null;   // { name, text }
+function decodeText(buf){
+  const b = new Uint8Array(buf);
+  if (b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF) return new TextDecoder('utf-8').decode(b.subarray(3));
+  if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(b.subarray(2));
+  if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(b.subarray(2));
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(b); }
+  catch { try { return new TextDecoder('shift_jis').decode(b); } catch { return new TextDecoder('utf-8').decode(b); } }   // Japanese Windows files are often Shift_JIS
+}
+function renderScript(){
+  const has = !!(scriptDoc && scriptDoc.text);
+  $('#scriptName').textContent = has ? scriptDoc.name : '脚本';
+  scriptBody.classList.toggle('empty', !has);
+  scriptBody.textContent = has ? scriptDoc.text : '脚本が読み込まれていません。上の「脚本を読み込む」でテキストファイル(.txt)を選んでください。';
+}
+function showScript(open){
+  scriptWin.hidden = !open; scriptBtn.setAttribute('aria-pressed', String(open));
+  const lab = open ? '脚本を閉じる' : '脚本を表示'; scriptBtn.title = lab; scriptBtn.setAttribute('aria-label', lab);
+  if (dbOk) DB.put('meta', 'scriptOpen', open).catch(() => {});
+}
+function scriptSelected(){
+  const sel = window.getSelection && window.getSelection();
+  return !!(sel && !sel.isCollapsed && sel.anchorNode && scriptBody.contains(sel.anchorNode));
+}
+async function loadScriptFile(f){
+  let text;
+  try { text = decodeText(await f.arrayBuffer()).replace(/\r\n?/g, '\n'); }
+  catch (e) { toast('脚本を読み込めませんでした。テキストファイル(.txt)か確認してください。', { ms: 6000 }); return; }
+  if (/\u0000/.test(text.slice(0, 2000))){ toast('テキストファイルではないようです。脚本は .txt で保存して読み込んでください。', { ms: 6000 }); return; }
+  scriptDoc = { name: f.name, text };
+  if (dbOk) DB.put('meta', 'script', scriptDoc).catch(() => {});
+  renderScript(); scriptBody.scrollTop = 0; showScript(true);
+  toast(`脚本「${f.name}」を読み込みました`);
+}
+$('#bScript').onclick = () => $('#fileScript').click();
+$('#fileScript').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadScriptFile(f); };
+scriptBtn.onclick = () => showScript(scriptWin.hidden);
+scriptWin.addEventListener('wheel', e => e.stopPropagation());   // scroll the text, don't zoom the paper
+scriptWin.addEventListener('contextmenu', e => e.stopPropagation());   // keep the copy menu
+async function restoreScript(){
+  try { const d = await DB.get('meta', 'script'); if (d && typeof d.text === 'string') scriptDoc = d; renderScript(); if (await DB.get('meta', 'scriptOpen')) showScript(true); }
+  catch { renderScript(); }
+}
+renderScript();
 
 /* ---------- dialogs & toasts ---------- */
 const dlg = $('#dlg');
@@ -4343,6 +4410,7 @@ function buildSample(){
     unsavedFile = false;
   }
   await showProject();
+  if (dbOk) restoreScript();
   if (!loaded || migrated || shrunk) persist();
   decodeAllAssets();
   if (shrunk) toast(`大きな下絵${shrunk}枚を長辺${BG_MAX}pxに縮小しました。「保存」するとファイルが小さくなります`, { ms: 7000 });
