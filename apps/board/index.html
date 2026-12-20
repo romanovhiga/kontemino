@@ -20,7 +20,7 @@
 /* Layout: a drawing desk with the storyboard paper at its centre, the cut sheet on the right, the film-strip timeline under the paper */
 :root{
   --desk:#e3e8ec; --panel:#f6f8f9; --raise:#ffffff; --line:#cbd3da; --ink:#18212a; --mute:#5a6876;
-  --blue:#2a76b8; --blue-soft:#d8e8f5; --red:#c93c32; --red-soft:#f7dedb; --block:#ffffff; --track:#d6dde3;
+  --blue:#2a76b8; --blue-soft:#d8e8f5; --red:#c93c32; --red-soft:#f7dedb; --bm:#2f8f47; --block:#ffffff; --track:#d6dde3;
   --paper:#ffffff; --aclip:#dcefe4; --aclip-b:#7fb596; --wave:#2f7d52;
   --f-ui:"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif;
   --f-num:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
@@ -29,10 +29,10 @@
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
   --desk:#0f1317; --panel:#171c22; --raise:#1e252d; --line:#2d3640; --ink:#e3e9ef; --mute:#93a1af;
-  --blue:#6aaee8; --blue-soft:#1d3348; --red:#ef6a5e; --red-soft:#3a201e; --block:#212931; --track:#141a20; --aclip:#1d3527; --aclip-b:#3f7a58; --wave:#7fd0a1; color-scheme:dark } }
+  --blue:#6aaee8; --blue-soft:#1d3348; --red:#ef6a5e; --red-soft:#3a201e; --bm:#4cba68; --block:#212931; --track:#141a20; --aclip:#1d3527; --aclip-b:#3f7a58; --wave:#7fd0a1; color-scheme:dark } }
 :root[data-theme="dark"]{
   --desk:#0f1317; --panel:#171c22; --raise:#1e252d; --line:#2d3640; --ink:#e3e9ef; --mute:#93a1af;
-  --blue:#6aaee8; --blue-soft:#1d3348; --red:#ef6a5e; --red-soft:#3a201e; --block:#212931; --track:#141a20; --aclip:#1d3527; --aclip-b:#3f7a58; --wave:#7fd0a1; color-scheme:dark }
+  --blue:#6aaee8; --blue-soft:#1d3348; --red:#ef6a5e; --red-soft:#3a201e; --bm:#4cba68; --block:#212931; --track:#141a20; --aclip:#1d3527; --aclip-b:#3f7a58; --wave:#7fd0a1; color-scheme:dark }
 
 html,body{height:100%}
 /* iPad Safari: no page zoom from a double tap or a pinch outside the stage (the stage is touch-action:none and handles its own gestures) */
@@ -151,19 +151,33 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .script-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 14px 24px;font-size:14px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;cursor:text;touch-action:pan-y}
 .script-body.empty{color:var(--mute);font-size:13px}
 .cut-tag .tag-sc{font:700 12px/1.2 var(--f-ui);color:var(--red);overflow:hidden;text-overflow:ellipsis}
-.cutnav{position:absolute;right:0;top:50%;transform:translateY(-50%);width:34px;height:min(calc(var(--n,1) * 9px + 16px), calc(100% - 132px));padding:8px 0;box-sizing:border-box;z-index:2;cursor:pointer;touch-action:none}
+.cutnav{position:absolute;right:0;top:50%;transform:translateY(-50%);width:40px;height:min(calc(var(--n,1) * 9px + 16px), calc(100% - 132px));padding:8px 0;box-sizing:border-box;z-index:2;cursor:pointer;touch-action:none}
 .cutnav-in{position:relative;height:100%;pointer-events:none}
 .cutnav i{position:absolute;right:8px;width:10px;height:2px;margin-top:-1px;border-radius:1px;background:var(--mute);opacity:.55}
 .cutnav.dense i{height:1px;margin-top:0}
 .cutnav i.sc{width:18px;background:#e8892b;opacity:1}
 .cutnav i.cur{background:var(--red);opacity:1}
 .cutnav i.hov{opacity:1;box-shadow:0 0 0 1px var(--ink)}
-.cutnav-tip{position:absolute;right:38px;transform:translateY(-50%);display:flex;flex-direction:column;gap:3px;padding:4px;background:var(--raise);border:1px solid var(--line);border-radius:7px;box-shadow:0 4px 14px rgba(0,0,0,.18);pointer-events:none;z-index:5;font:600 11px/1.2 var(--f-num);color:var(--ink);white-space:nowrap}
+.cutnav-tip{position:absolute;right:44px;transform:translateY(-50%);display:flex;flex-direction:column;gap:3px;padding:4px;background:var(--raise);border:1px solid var(--line);border-radius:7px;box-shadow:0 4px 14px rgba(0,0,0,.18);pointer-events:none;z-index:5;font:600 11px/1.2 var(--f-num);color:var(--ink);white-space:nowrap}
 .cutnav-tip::after{content:'';position:absolute;right:-5px;top:50%;width:8px;height:8px;margin-top:-4px;background:var(--raise);border:1px solid var(--line);border-width:1px 1px 0 0;transform:rotate(45deg)}
 .cutnav-tip .th{width:128px;height:72px;background:var(--paper);border-radius:3px;object-fit:cover;display:block}
 .cutnav-tip .th:not([src]){visibility:hidden;height:0}
 .cutnav-tip span{padding:0 2px}
 .cutnav-tip .sc{color:#e8892b;font-family:var(--f-ui);font-weight:700}
+/* bookmarks: green line + a small triangle left of it; bubbles with the one-line notes */
+.cutnav i.bm{background:var(--bm);opacity:1}
+.cutnav i.bm.cur{background:var(--red)}
+.cutnav b{position:absolute;right:28px;width:0;height:0;margin-top:-4px;border:4px solid transparent;border-left:6px solid var(--bm);border-right:0}
+.cutnav b.hov{border-left-color:var(--ink)}
+.bm-tips{position:absolute;right:40px;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;z-index:6;pointer-events:none;max-width:min(320px,60%)}
+.bm-tips.pin{pointer-events:auto}
+.bm-tip{position:relative;display:flex;gap:6px;align-items:baseline;padding:5px 8px;background:var(--raise);border:1px solid var(--bm);border-radius:7px;box-shadow:0 4px 14px rgba(0,0,0,.18);font:12px/1.35 var(--f-ui);color:var(--ink);text-align:left}
+.bm-tips.pin .bm-tip{cursor:pointer}
+.bm-tips.pin .bm-tip:hover,.bm-tip.hov{background:var(--bm);color:#fff;border-color:var(--bm)}
+.bm-tip .no{font:600 10px/1.35 var(--f-num);opacity:.75;white-space:nowrap}
+.bm-tip .tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.bm-tip .tx.none{opacity:.6}
+.bm-tips:not(.multi) .bm-tip::after{content:'';position:absolute;right:-5px;top:50%;width:8px;height:8px;margin-top:-4px;background:inherit;border:1px solid var(--bm);border-width:1px 1px 0 0;transform:rotate(45deg)}
 .play-tag{position:absolute;right:12px;top:10px;font:600 12px var(--f-num);color:var(--red);background:var(--raise);border:1px solid var(--line);padding:3px 8px;border-radius:99px}
 
 /* sheet */
@@ -173,6 +187,11 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .fld{display:flex;flex-direction:column;gap:6px}
 .fld>label,.fld>.lab{font-size:12px;font-weight:700;letter-spacing:.04em;display:flex;justify-content:space-between;align-items:baseline}
 .fld small{font-weight:400;color:var(--mute)}
+.bm-fld .bm-chk{font-size:12px;font-weight:700;color:var(--ink);letter-spacing:.04em;align-self:flex-start}
+.bm-fld .bm-chk input{accent-color:var(--bm)}
+.bm-fld input[type=text]{width:100%;border:1px solid var(--line);border-radius:7px;background:var(--raise);color:var(--ink);padding:6px 10px;font:inherit;box-sizing:border-box}
+.bm-fld input[type=text]:focus{border-color:var(--bm);outline:none}
+.bm-fld input[type=text]:disabled{opacity:.45}
 .scn{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 .scn td{padding:3px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
 .scn td.n{text-align:right;font-family:var(--f-num)}
@@ -241,6 +260,7 @@ textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
 .blk-th{position:absolute;top:0;left:3px;right:3px;bottom:3px;background:#fff;border-radius:3px;overflow:hidden}
 .pnl.is-sel .blk-th{box-shadow:inset 0 0 0 2px var(--blue)}
 .blk-th img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.pnl.bm .blk-th::after{content:'';position:absolute;top:0;right:5px;width:9px;height:13px;background:var(--bm);clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%);pointer-events:none}
 .blk-h{position:absolute;right:0;top:0;bottom:0;width:12px;cursor:ew-resize;touch-action:none;background:linear-gradient(90deg,transparent 4px,var(--line) 4px,var(--line) 5px,transparent 5px,transparent 7px,var(--line) 7px,var(--line) 8px,transparent 8px)}
 .pnl.is-sel .blk-h{background:linear-gradient(90deg,transparent 4px,var(--blue) 4px,var(--blue) 5px,transparent 5px,transparent 7px,var(--blue) 7px,var(--blue) 8px,transparent 8px)}
 .drop{position:absolute;top:4px;bottom:4px;width:3px;margin-left:-2px;background:var(--blue);border-radius:2px;pointer-events:none}
@@ -407,6 +427,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
       <div class="play-tag" id="playTag" hidden>PLAY</div>
       <div class="cutnav" id="cutNav" aria-label="カット一覧(クリックでそのカットへ移動)"><div class="cutnav-in" id="cutNavIn"></div></div>
       <div class="cutnav-tip" id="cutNavTip" hidden><img class="th" alt=""><span class="sc"></span><span class="no"></span></div>
+      <div class="bm-tips" id="bmTips" hidden></div>
     </div>
     <div class="tl" id="tl">
       <div class="transport">
@@ -443,6 +464,10 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
     <div class="fld">
       <label for="inDialogue">台詞</label>
       <textarea id="inDialogue" rows="4" placeholder="例:ミナ「……今日だ。」"></textarea>
+    </div>
+    <div class="fld bm-fld">
+      <label class="chk bm-chk" title="作業用のメモ。PDF・MP4には出ない。カット一覧のバーに緑で表示"><input type="checkbox" id="inBm">ブックマーク</label>
+      <input type="text" id="inBmText" maxlength="200" placeholder="例:あとで表情を直す" autocomplete="off" disabled>
     </div>
     <div class="fld">
       <span class="lab">シーン <small>名前をクリックして変更</small></span>
@@ -506,7 +531,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.22.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.23.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -1597,7 +1622,7 @@ function tapEnd(e){
   else if (g.n === 3) setTool(Ed.tool === 'eraser' ? lastDrawTool : 'eraser');
 }
 stage.addEventListener('pointerdown', e => {
-  if (e.target.closest('.selbar, .script-win, .script-btn') || (e.target.closest('.cutnav') && e.pointerType !== 'touch')) return;
+  if (e.target.closest('.selbar, .script-win, .script-btn, .bm-tips') || (e.target.closest('.cutnav') && e.pointerType !== 'touch')) return;
   if (playing) stopPlay();
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
   try { stage.setPointerCapture(e.pointerId); } catch {}
@@ -1959,15 +1984,20 @@ function stopPlay(){
    first panel's thumbnail to the left; a click jumps to the cut's head. Fingers pass through (palm rejection). */
 const cutNav = $('#cutNav'), cutNavIn = $('#cutNavIn'), cutNavTip = $('#cutNavTip');
 let navSig = '', navCi = -1, navHov = -1;
+const hasMark = c => c.panels.some(p => 'mark' in p);
 function buildCutNav(){
-  const n = project.cuts.length, sig = project.cuts.map((c, ci) => c.id + (ci === 0 || c.scene ? '*' : '')).join(',');
+  const n = project.cuts.length, sig = project.cuts.map((c, ci) => c.id + (ci === 0 || c.scene ? '*' : '') + (hasMark(c) ? '!' : '')).join(',');
   if (sig !== navSig){
     navSig = sig; cutNav.style.setProperty('--n', n);
-    cutNavIn.innerHTML = project.cuts.map((c, ci) => `<i${ci === 0 || c.scene ? ' class="sc"' : ''} style="top:${(ci + .5) / n * 100}%"></i>`).join('');
+    const cls = (c, ci) => [ci === 0 || c.scene ? 'sc' : '', hasMark(c) ? 'bm' : ''].filter(Boolean).join(' ');
+    // the <i> lines come first (index = cut index), the bookmark triangles <b> after them
+    cutNavIn.innerHTML = project.cuts.map((c, ci) => `<i${cls(c, ci) ? ` class="${cls(c, ci)}"` : ''} style="top:${(ci + .5) / n * 100}%"></i>`).join('') +
+      project.cuts.map((c, ci) => hasMark(c) ? `<b data-cut="${c.id}" style="top:${(ci + .5) / n * 100}%"></b>` : '').join('');
     navCi = -1; navHov = -1; const L = loc(selPid); if (L) navCur(L.ci);
   }
   cutNav.classList.toggle('dense', cutNavIn.clientHeight > 0 && cutNavIn.clientHeight / n < 4);
   if (navHov >= 0) navTip(navHov);
+  if (bmCut) bmShow(bmCut, bmPin);
 }
 function navCur(ci){
   if (ci === navCi) return; const ls = cutNavIn.children;
@@ -1994,19 +2024,66 @@ function navTip(ci){
   cutNavTip.style.top = clamp(y, h + 4, sr.height - h - 4) + 'px';
 }
 function navLeave(){ const ls = cutNavIn.children; if (ls[navHov]) ls[navHov].classList.remove('hov'); navHov = -1; cutNavTip.hidden = true; }
+
+/* Bookmarks (panel `mark`): a work note per panel, never printed. A cut holding one gets a green line and a small
+   triangle to its left. Hovering the triangle shows the note in a bubble; a click on it jumps to that panel.
+   With several bookmarks in the cut the bubbles stack vertically and stay open: hover one and click it to jump;
+   a click anywhere else closes them. */
+const bmTips = $('#bmTips');
+let bmCut = null, bmPin = false;
+// The bookmarked cut whose triangle is under the pointer (left column of the bar, nearest within a few px), or null.
+function bmAt(e){
+  const r = cutNavIn.getBoundingClientRect(); if (e.clientX > r.right - 24) return null;
+  let best = null, bd = Math.max(7, r.height / project.cuts.length / 2);
+  project.cuts.forEach((c, ci) => { if (!hasMark(c)) return; const d = Math.abs(r.top + (ci + .5) / project.cuts.length * r.height - e.clientY); if (d <= bd){ bd = d; best = c; } });
+  return best;
+}
+function bmShow(cutId, pin){
+  const ci = project.cuts.findIndex(c => c.id === cutId), c = project.cuts[ci];
+  if (!c || !hasMark(c)){ bmHide(); return; }
+  const marks = c.panels.map((p, pi) => ({ p, pi })).filter(x => 'mark' in x.p);
+  bmCut = cutId; bmPin = !!pin || marks.length > 1;   // several notes stay open so the pointer can reach them
+  for (const b of cutNavIn.querySelectorAll('b')) b.classList.toggle('hov', b.dataset.cut === cutId);
+  bmTips.classList.toggle('pin', bmPin); bmTips.classList.toggle('multi', marks.length > 1);
+  bmTips.innerHTML = marks.map(({ p, pi }) => `<div class="bm-tip" data-id="${p.id}" title="クリックでこのパネルへ"><span class="no">${ci + 1}-${pi + 1}</span><span class="tx${p.mark.trim() ? '' : ' none'}"></span></div>`).join('');
+  [...bmTips.querySelectorAll('.tx')].forEach((el, k) => { el.textContent = marks[k].p.mark.trim() || '(メモなし)'; });
+  bmTips.hidden = false; cutNavTip.hidden = true;
+  const sr = stage.getBoundingClientRect(), r = cutNavIn.getBoundingClientRect();
+  const y = r.top - sr.top + (ci + .5) / project.cuts.length * r.height, h = bmTips.offsetHeight / 2;
+  bmTips.style.top = clamp(y, h + 4, sr.height - h - 4) + 'px';
+}
+function bmHide(){ bmCut = null; bmPin = false; bmTips.hidden = true; bmTips.innerHTML = ''; for (const b of cutNavIn.querySelectorAll('b.hov')) b.classList.remove('hov'); }
+function bmJump(pid){ bmHide(); if (!hasPanel(pid)) return; if (act) cancelAct(); selectPanel(pid, true); }
 cutNav.addEventListener('pointermove', e => {
   if (e.pointerType === 'touch') return;
   e.stopPropagation(); if (hover){ hover = null; drawOverlay(); } stage.style.cursor = '';
+  const bc = bmAt(e);
+  if (bc){ navLeave(); if (bmCut !== bc.id || !bmPin) bmShow(bc.id, false); return; }
+  if (bmPin) return;   // keep the open list of notes; no cut bubble over it
+  if (bmCut) bmHide();
   navTip(navIndex(e));
 });
-cutNav.addEventListener('pointerleave', navLeave);
+cutNav.addEventListener('pointerleave', () => { navLeave(); if (!bmPin) bmHide(); });
 cutNav.addEventListener('pointerdown', e => {
   if (e.pointerType === 'touch') return;   // fingers fall through to the stage (pan/zoom), like the timeline's palm rejection
   e.stopPropagation(); e.preventDefault(); if (e.button) return;
+  const bc = bmAt(e);
+  if (bc){
+    const ms = bc.panels.filter(p => 'mark' in p);
+    if (ms.length === 1) bmJump(ms[0].id); else bmShow(bc.id, true);   // several: open the list (a pen tap has no hover)
+    return;
+  }
   const c = project.cuts[navIndex(e)]; if (!c) return;
+  bmHide();
   if (act) cancelAct();
   selectPanel(c.panels[0].id, true);
 });
+bmTips.addEventListener('pointerdown', e => {
+  e.stopPropagation(); e.preventDefault(); if (e.button) return;
+  const t = e.target.closest('.bm-tip'); if (t) bmJump(t.dataset.id);
+});
+// A click anywhere but the bubbles (or the bar) puts the open notes away. The click itself still does its job.
+document.addEventListener('pointerdown', e => { if (bmCut && !e.target.closest('.bm-tips, .cutnav')) bmHide(); }, true);
 
 /* ---------- timeline ---------- */
 const tlScroll = $('#tlScroll'), tlInner = $('#tlInner'), track = $('#track'), ruler = $('#ruler'), phEl = $('#playhead'), dropEl = $('#drop');
@@ -2015,7 +2092,7 @@ const fx = f => PADL + f / FPS * pps;
 function buildTimeline(){
   track.innerHTML = project.cuts.map((c, ci) => `<div class="blk" data-cut="${c.id}" title="CUT ${ci + 1}"><div class="blk-top"><span><span class="blk-sc"></span><span class="blk-no">${ci + 1}</span> <span class="blk-np"></span></span><span class="blk-dur"></span></div>` +
     c.panels.map(p => { const url = thumbFresh(p.id) ? thumbs.get(p.id).url : '';
-      return `<div class="pnl" data-id="${p.id}"><div class="blk-th">${url ? `<img alt="" src="${url}">` : ''}</div><div class="blk-h" data-h="1" title="ドラッグで尺を調整(6コマ単位)"></div></div>`; }).join('') + `<div class="ckeys"></div></div>`
+      return `<div class="pnl${'mark' in p ? ' bm' : ''}" data-id="${p.id}"><div class="blk-th">${url ? `<img alt="" src="${url}">` : ''}</div><div class="blk-h" data-h="1" title="ドラッグで尺を調整(6コマ単位)"></div></div>`; }).join('') + `<div class="ckeys"></div></div>`
   ).join('');
   buildAudio(false); markSelected(); layoutTimeline();
   queueThumbs(allPanels().filter(p => !thumbFresh(p.id)).map(p => p.id));
@@ -2626,6 +2703,8 @@ function renderDetail(){
   const L = loc(selPid); if (!L) return; const { c, ci, p, pi } = L;
   $('#tagCut').textContent = `${ci + 1}-${pi + 1} (${fmtSK(p.frames)})`;
   for (const [el, key] of [[$('#inAction'), 'action'], [$('#inDialogue'), 'dialogue']]) if (document.activeElement !== el || el.dataset.id !== p.id){ el.value = p[key]; el.dataset.id = p.id; }
+  const bmOn = 'mark' in p, bmEl = $('#inBmText'); $('#inBm').checked = bmOn; bmEl.disabled = !bmOn;
+  if (document.activeElement !== bmEl || bmEl.dataset.id !== p.id){ bmEl.value = bmOn ? p.mark : ''; bmEl.dataset.id = p.id; }
   $('#nLeft').disabled = pi === 0; $('#nRight').disabled = pi === c.panels.length - 1;
   $('#cLeft').disabled = ci === 0; $('#cRight').disabled = ci === project.cuts.length - 1;
   $('#cSplit').disabled = pi === 0; $('#cMerge').disabled = ci === 0;
@@ -2672,6 +2751,16 @@ function toggleScene(){
 }
 $('#inAction').addEventListener('input', e => { const p = curPanel(); if (p){ p.action = e.target.value; changed(); } });
 $('#inDialogue').addEventListener('input', e => { const p = curPanel(); if (p){ p.dialogue = e.target.value; changed(); } });
+// Bookmark: the checkbox adds / removes the panel's `mark` (removing it drops the note too).
+function bmChanged(p){ const el = track.querySelector(`.pnl[data-id="${p.id}"]`); if (el) el.classList.toggle('bm', 'mark' in p); changed(); buildCutNav(); }
+$('#inBm').addEventListener('change', e => {
+  const p = curPanel(); if (!p) return; const el = $('#inBmText');
+  if (e.target.checked){ p.mark = ''; el.disabled = false; el.value = ''; el.dataset.id = p.id; el.focus(); }
+  else { delete p.mark; el.value = ''; el.disabled = true; el.blur(); }
+  bmChanged(p);
+});
+$('#inBmText').addEventListener('input', e => { const p = curPanel(); if (p && 'mark' in p){ p.mark = e.target.value; changed(); if (bmCut) bmShow(bmCut, bmPin); } });
+$('#inBmText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); });
 
 function selectPanel(pid, movePlayhead, noScroll){
   if (playing && movePlayhead) stopPlay();
@@ -2682,7 +2771,7 @@ function selectPanel(pid, movePlayhead, noScroll){
 function afterStructure(pid, A){ if (A) applyAnchors(A); fixScenes(); changed(); buildTimeline(); selPid = null; selectPanel(pid, true); renderDetail(); }
 function addPanel(offset, dup){
   if (act) cancelAct();
-  const L = loc(selPid); const np = dup ? { ...L.p, id: uid() } : blankPanel(72);
+  const L = loc(selPid); const np = dup ? { ...L.p, id: uid() } : blankPanel(72); delete np.mark;   // a bookmark is a note about that one panel
   if (!dup && L.p.paper) np.paper = L.p.paper;
   art.set(np.id, dup ? artOf(L.p.id) : emptyArt()); dirtyArt.add(np.id);
   const A = audioAnchors(); L.c.panels.splice(L.pi + offset, 0, np); afterStructure(np.id, A);
@@ -3354,7 +3443,7 @@ function normalize(p){
   const out = blankProject(); out.title = String(p.title || '');
   if (p.overlay) for (const k of Object.keys(out.overlay)) if (k in p.overlay) out.overlay[k] = !!p.overlay[k];
   const seen = new Set(); const okId = id => typeof id === 'string' && /^[\w-]{1,64}$/.test(id) && !seen.has(id);
-  const panel = q => { const id = okId(q.id) ? q.id : uid(); seen.add(id); const o = { id, frames: Math.max(1, Math.round(+q.frames) || 72), action: String(q.action || ''), dialogue: String(q.dialogue || '') }; const pg = normPaper(q.paper); if (pg) o.paper = pg; const un = normUnder(q.under); if (un) o.under = un; return o; };
+  const panel = q => { const id = okId(q.id) ? q.id : uid(); seen.add(id); const o = { id, frames: Math.max(1, Math.round(+q.frames) || 72), action: String(q.action || ''), dialogue: String(q.dialogue || '') }; const pg = normPaper(q.paper); if (pg) o.paper = pg; const un = normUnder(q.under); if (un) o.under = un; if (typeof q.mark === 'string') o.mark = q.mark.slice(0, 200); return o; };
   out.cuts = p.cuts.map(c => {
     const ps = Array.isArray(c.panels) && c.panels.length ? c.panels.map(panel) : [panel(c)];
     const o = { id: Array.isArray(c.panels) && okId(c.id) ? c.id : uid(), panels: ps };
