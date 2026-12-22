@@ -543,7 +543,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.25.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.25.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -3926,7 +3926,7 @@ function camArrows(it, k){
       // the arrowhead is 0.7 mm to either side of the line
       const v = over([...(lab ? box(lab.x, lab.y, lab.rot) : []), ...path, ...(n ? path.map(([x, y]) => [x + n[0] * .7, y + n[1] * .7]) : [])]);
       for (const q of ['l', 't', 'r', 'b']) ext[q] = Math.max(ext[q], v[q]);
-      arrows.push({ path, P0: path[0], P1: path[path.length - 1], text, ...(lab || { x: 0, y: 0, rot: 0 }) });
+      arrows.push({ path, area: [...path, ...(lab ? box(lab.x, lab.y, lab.rot) : [])], P0: path[0], P1: path[path.length - 1], text, ...(lab || { x: 0, y: 0, rot: 0 }) });
     };
     const zoom = Math.abs(Math.log(b.s / a.s)) > .03, small = a.s < b.s ? a : b, big = small === a ? b : a, turn = Math.abs(b.r - a.r) > .5;
     const inside = zoom && camCorners(small).every(([x, y]) => insideCam(big, x, y, W * small.s * .15));
@@ -4017,7 +4017,9 @@ function pdfItem(e, G, maxRows = PDF_ROWS){
   const vr = { x: x0 - L, y: y0 - U, w: x1 - x0 + L + R, h: y1 - y0 + U + D };
   const maxW = G.colX[4] - G.colX[1] - 2 * G.pad;
   // rows the picture needs at the screen's scale; a wide picture shrinks to fit the width but never grows taller
-  const need = Math.max(1, Math.ceil(vr.h / H - .15));
+  // A picture as wide as the screen keeps the 画面 column's full width and takes another row instead of shrinking, except
+  // for a sliver (3%, e.g. a sideways PAN that drifts a little); a wide one is shrunk to the width anyway.
+  const need = Math.max(1, Math.ceil(vr.h / H - (vr.w > W * PIC_OVER ? .15 : .03)));
   const fit = rows => Math.min(G.picW / W, maxW / vr.w, (G.rowH * Math.min(rows, need) - 2 * G.pad) / vr.h);
   let k = fit(maxRows), wide = vr.w * k > G.picW * PIC_OVER + .01;
   if (wide && hasText){ k = fit(maxRows - 1); wide = vr.w * k > G.picW * PIC_OVER + .01; }
@@ -4135,8 +4137,9 @@ function renderPdfPage(T, items, pageNo, pageCount, dpi, opt = {}){
     // picture: the panel's whole paper at the sheet's scale, centred in the 画面 column (a wide paper starts at the
     // column's left margin and runs over the note columns; white covers the rules under it)
     const px = it.wide ? colX[1] + G.pad : colX[1] + (colW[1] - G.picW) / 2, slack = Math.max(0, rowH * it.picRows - it.ph) / 2;
-    // centred in its rows, moved away from an arrow below / above it as far as the rows allow
-    const py = y + slack + (it.cam ? clamp(it.cam.ext.t - it.cam.ext.b, -slack, slack) : 0);
+    // over several rows: at the top, level with an ordinary panel's picture. In one row: centred, moved away from an arrow
+    // below / above it as far as the row allows
+    const py = y + (it.picRows > 1 ? Math.min((rowH - G.picW * H / W) / 2, 2 * slack) : slack + (it.cam ? clamp(it.cam.ext.t - it.cam.ext.b, -slack, slack) : 0));
     it.px = px; it.py = py;
     c.fillStyle = '#fff'; c.fillRect(px, py, it.pw, it.ph);
     c.save(); c.beginPath(); c.rect(px, py, it.pw, it.ph); c.clip(); c.translate(px - it.vr.x * it.k, py - it.vr.y * it.k); renderArtTo(c, artOf(e.p.id), it.k); c.restore();
@@ -4148,8 +4151,14 @@ function renderPdfPage(T, items, pageNo, pageCount, dpi, opt = {}){
       if (!text.trim()) continue;
       c.fillStyle = ink; c.textAlign = 'left'; c.textBaseline = 'top';
       // a picture that runs over into this column pushes the notes aside
-      const tx = Math.max(colX[col] + 2, it.noteRow ? 0 : Math.min(px + it.pw + 1, colX[col] + colW[col] / 2));
-      const ft = fitText(c, text.trim(), face, T.font.size, Math.max(1, colX[col] + colW[col] - 2 - tx), th - 4);
+      let tx = Math.max(colX[col] + 2, it.noteRow ? 0 : Math.min(px + it.pw + 1, colX[col] + colW[col] / 2));
+      const fitAt = x => fitText(c, text.trim(), face, T.font.size, Math.max(1, colX[col] + colW[col] - 2 - x), th - 4);
+      let ft = fitAt(tx);
+      // so does an arrow or its label beside the picture, when it would lie on the lines written here
+      const hit = it.cam && !it.noteRow ? it.cam.arrows.flatMap(a => a.area).filter(([ax, ay]) => px + ax > tx - 1 && px + ax < colX[col] + colW[col] / 2) : [];
+      if (hit.length && py + Math.min(...hit.map(q => q[1])) < ty + 2.4 + ft.lines.length * ft.lh && py + Math.max(...hit.map(q => q[1])) > ty + 2.4){
+        tx = Math.max(tx, px + Math.max(...hit.map(q => q[0])) + .8); ft = fitAt(tx);
+      }
       ft.lines.forEach((l, i) => c.fillText(l, tx, ty + 2.4 + i * ft.lh));
     }
     // 秒 is written once per cut, on its last panel; the page total adds up only what is written on this page

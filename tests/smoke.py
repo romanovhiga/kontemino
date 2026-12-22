@@ -391,16 +391,18 @@ async def main():
           const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 2.4;
           // a small sideways PAN: full row height, notes stay in the same row
           const sm = one([k(0, 960, 540), k(40, 1060, 540)], '', 'メモ'), small = [Math.abs(sm.ph - G.rowH) < .3, sm.n, sm.noteRow];
+          const tl = one([k(0, 960, 540), k(40, 960, 470)], '', 'メモ'), tall = [Math.abs(tl.pw - G.picW) < .05, tl.picRows, tl.noteRow]; renderPdfPage(TPL0, [Object.assign(tl, { r0: 0 })], 1, 1, 30); tall.push(Math.abs(tl.py - TPL0.ys[1]) < .05);
           const corner = ['tl', 'tr', 'br', 'bl'].every((v, q) => [[k(0, 960, 540), k(40, 700, 440, .5)], [k(0, 960, 540), k(40, 2540, -540)], [k(0, 960, 540), k(40, 1960, 540)]].every(ks => { const c = one(ks, v).cam; return near(c.arrows[0].P0, c.pts[0][q]) && near(c.arrows[0].P1, c.pts[1][q]); }));
           const tk = [k(0, 960, 540), { ...k(40, 1000, 500, .7), r: 30 }], tu = one(tk, 'bl'), pa = tu.cam.arrows[0].path, hf = camCorners(camAt({ camera: { keys: tk } }, 20))[3];
           const curve = pa.length > 10 && pa.some(p => Math.hypot(p[0] - (hf[0] - tu.vr.x) * tu.k, p[1] - (hf[1] - tu.vr.y) * tu.k) < .3);
           const kept = [normCamera({ keys: tk, arrow: 'tr' }).arrow, 'arrow' in normCamera({ keys: tk, arrow: 'x' })];
           const pans = [[2540, -540], [2880, 540], [960, -540], [-900, -200], [1300, 700]].flatMap(([x, y]) => run([k(0, 960, 540), k(40, x, y)], P('a', 48)));
           return { later: show(run([k(24, 960, 540), k(32, 800, 450, .75)], P('a', 24), P('b', 24))), across: show(run([k(12, 960, 540), k(36, 800, 450, .75)], P('a', 24), P('b', 24))),
-            edge: show(run([k(23, 960, 540), k(32, 800, 450, .75)], P('a', 24), P('b', 24))), small, corner, curve, kept, clear: pans.map(clear), fits: pans.map(fits), n: pans.map(it => it.cam.arrows.length) }; })()''')
+            edge: show(run([k(23, 960, 540), k(32, 800, 450, .75)], P('a', 24), P('b', 24))), small, tall, corner, curve, kept, clear: pans.map(clear), fits: pans.map(fits), n: pans.map(it => it.cam.arrows.length) }; })()''')
         check('camera move only on its own panel', cam['later'] == ['A:', 'AB:QuickT.U'] and cam['across'] == ['AB:T.U', 'B:'] and cam['edge'] == ['A:', 'AB:QuickT.U'], str(cam))
         check('PAN arrow stays off the camera frames', all(cam['clear']) and all(cam['fits']) and cam['n'] == [1] * 5, str(cam))
         check('small PAN keeps the row height and its notes', cam['small'] == [True, 1, 0], str(cam['small']))
+        check('small upright PAN keeps the column width, at the top of two rows', cam['tall'] == [True, 2, 0, True], str(cam['tall']))
         check('camera arrow corner / curved with rotation / saved', cam['corner'] and cam['curve'] and cam['kept'] == ['tr', False], str(cam))
         # scenes: every scene after the first starts a page with its name in the first row; a cover sheet comes first
         lay = await ev("(() => { const P = pdfPages(TPL0); return { pages: P.length, heads: P.flatMap((pg, i) => pg.filter(it => it.scene).map(it => [i, it.r0, pg.indexOf(it)])), firsts: P.map(pg => pg.find(it => !it.scene)).map(it => it && it.e.pi === 0 && (it.e.ci === 0 || !!it.e.c.scene)), nsc: scenes().length }; })()")
