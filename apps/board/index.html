@@ -302,7 +302,8 @@ textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
 .tpl-grid label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--mute);min-width:0}
 .tpl-grid label.w2{grid-column:span 2}.tpl-grid label.w3{grid-column:span 3}
 .tpl-grid input,.tpl-grid select,.tpl-pager select{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;background:var(--raise);padding:4px 6px;font:500 13px var(--f-num);color:var(--ink)}
-.tpl-grid select{font-family:var(--f-ui)}
+.tpl-grid select,.tpl-grid input[type=text]{font-family:var(--f-ui)}
+.tpl-grid label[hidden],.tpl-tip[hidden]{display:none}
 .tpl-pager{display:flex;align-items:center;gap:8px}
 .tpl-pager select{width:auto;font-family:var(--f-ui)}
 .tpl-tip{margin:0;color:var(--mute);font-size:12px;line-height:1.6}
@@ -520,6 +521,14 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
           <label class="w3">書き方<select data-k="total.split"><option value="0">1+12(印の位置で右揃え)</option><option value="1">印刷された「＋」の左右に秒とコマ(印は「＋」の位置)</option></select></label>
         </div>
       </fieldset>
+      <fieldset><legend>文字(内容・セリフ・項目名・シーン名)</legend>
+        <div class="tpl-grid">
+          <label class="w2">フォント<select id="tplFont"></select></label><label title="内容・セリフの基本の大きさ">文字の大きさ<input type="number" step="0.1" min="1.5" max="6" data-k="font.size"></label>
+          <label class="w3" id="tplFontOwn">フォント名<input type="text" id="tplFontName" maxlength="60" placeholder="例: メイリオ" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <p class="tpl-tip" id="tplFontNote" role="status"></p>
+        <p class="tpl-tip">枠に入りきらない内容・セリフは、全部入る大きさまで自動で小さくします。</p>
+      </fieldset>
       <button type="button" class="btn" id="tplReset">位置を初期値に戻す</button>
     </div>
   </div>
@@ -531,7 +540,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.23.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.24.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -1858,14 +1867,24 @@ function selectLasso(poly){
 
 /* ---------- frame renderer (preview, MP4) ---------- */
 const NOSTART = '、。，．・：；？！ー」』）】〉》〕｝〟’”ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ…‥,.!?)]}';
-function wrapText(ctx, text, maxW){
+// hang: how far characters that may not start a line can stick out past maxW; beyond that the character before them
+// moves down to the next line with them
+function wrapText(ctx, text, maxW, hang = Infinity){
   const out = [];
   for (const para of String(text).split(/\r?\n/)){
     if (!para){ out.push(''); continue; }
     let line = '';
     for (const ch of para){
       const t = line + ch;
-      if (line && ctx.measureText(t).width > maxW && !NOSTART.includes(ch)){ out.push(line); line = ch === ' ' ? '' : ch; }
+      const over = line ? ctx.measureText(t).width - maxW : 0;
+      if (over > 0 && (!NOSTART.includes(ch) || over > hang)){
+        let keep = line, down = ch;
+        if (NOSTART.includes(ch)){
+          const cs = [...line]; let i = cs.length - 1; while (i > 0 && NOSTART.includes(cs[i])) i--;
+          if (i > 0 && cs.length - i <= 4){ keep = cs.slice(0, i).join(''); down = cs.slice(i).join('') + ch; }
+        }
+        out.push(keep); line = down === ' ' ? '' : down;
+      }
       else line = t;
     }
     out.push(line);
@@ -1878,6 +1897,14 @@ function clipLines(ctx, lines, max, maxW){
   const out = lines.slice(0, max); let l = out[max - 1];
   while (l && ctx.measureText(l + '…').width > maxW) l = [...l].slice(0, -1).join('');
   out[max - 1] = l + '…'; return out;
+}
+// Notes on the PDF are never cut off: wrap at `size`, or at the largest smaller size whose lines all fit in maxH.
+function fitText(ctx, text, family, size, maxW, maxH){
+  for (let s = size; ; s = Math.max(.5, s - .1)){
+    ctx.font = `400 ${s}px ${family}`;
+    const lines = wrapText(ctx, text, maxW, 1.6), lh = s * 1.5;
+    if (lines.length * lh <= maxH + 1e-6 || s <= .5) return { size: s, lh, lines };
+  }
 }
 function rr(ctx, x, y, w, h, r){ ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
 function tag(ctx, text, x, y, alignRight){
@@ -3780,8 +3807,39 @@ const TPL0 = (() => {
   const xs = [M, M + 12]; xs.push(xs[1] + pic, xs[1] + pic + text, xs[1] + pic + 2 * text, A4W - M);
   return Object.freeze({ kind: 'kontemino-template', v: 1, name: '', xs, ys: [top, head, bottom], pad: 0,
     pageNo: { x: A4W - M, y: M + 6.5, size: 4, align: 'right', fmt: 'no-of' },
-    total: { x: A4W - M, y: bottom + 5, size: 3.2, split: false }, bg: null, bgPrint: false });
+    total: { x: A4W - M, y: bottom + 5, size: 3.2, split: false }, font: { family: '', size: PDF_FONT }, bg: null, bgPrint: false });
 })();
+// Fonts offered in the template editor: web fonts, so Windows and iPad give the same sheet. '' = the app's own font.
+// Any other name typed in is looked up among the fonts installed on the device.
+const PDF_FACES = [['', '標準(Zen 角ゴシック New)'], ['Noto Sans JP', 'Noto Sans(ゴシック)', '400;700'], ['BIZ UDPGothic', 'BIZ UDPゴシック', '400;700'],
+  ['Zen Maru Gothic', 'Zen 丸ゴシック', '400;700'], ['Zen Old Mincho', 'Zen オールド明朝', '400;700'], ['Shippori Mincho', 'しっぽり明朝', '400;700'],
+  ['Klee One', 'クレー(手書き風)', '400;600'], ['Yomogi', 'よもぎ(手書き)', '400']];
+const pdfFace = T => T.font.family ? `"${T.font.family}",${UIF}` : UIF;
+const cleanFont = s => String(s || '').replace(/["'\\;{}<>\u0000-\u001f]/g, '').trim().slice(0, 60);
+// Is the font usable here? Its text then measures differently from at least one of two unlike fallbacks.
+function hasFont(name){
+  const c = measureCtx(), w = f => { c.font = `40px ${f}`; return c.measureText('mmiWl永あア01').width; };
+  return ['monospace', 'serif', 'sans-serif'].some(b => Math.abs(w(`"${name}",${b}`) - w(b)) > .01);
+}
+const faceLinks = new Map();
+// Load the template's font for this text. false = not available, so the sheet falls back to the standard font.
+async function loadPdfFace(T, text){
+  const name = T.font.family; if (!name) return true;
+  const f = PDF_FACES.find(x => x[0] === name); if (!f) return hasFont(name);
+  const limit = ms => new Promise((_, rej) => setTimeout(() => rej(new Error('font timeout')), ms));
+  try {
+    if (!faceLinks.has(name)) faceLinks.set(name, new Promise((res, rej) => {
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.onload = res; l.onerror = () => { l.remove(); rej(new Error('font css')); };
+      l.href = `https://fonts.googleapis.com/css2?family=${name.replace(/ /g, '+')}:wght@${f[2]}&display=swap`; document.head.append(l);
+    }));
+    await Promise.race([faceLinks.get(name), limit(10000)]);
+    const r = await Promise.race([Promise.all([400, 700].map(w => document.fonts.load(`${w} 40px "${name}"`, text))), limit(30000)]);
+    return r.every(a => a.length > 0);
+  } catch (e) { faceLinks.delete(name); console.error(e); return hasFont(name); }
+}
+let _mctx = null;
+const measureCtx = () => _mctx || (_mctx = document.createElement('canvas').getContext('2d'));
+const pdfAllText = () => allText() + PDF_COLS.join('') + scenes().map((s, i) => sceneLabel(s, i)).join('');
 // Page geometry shared by the layout pass and the drawing pass (mm).
 function pdfGeom(T){
   const xs = T.xs, [top, head, bottom] = T.ys, rowH = (bottom - head) / PDF_ROWS, pad = T.pad;
@@ -3789,14 +3847,109 @@ function pdfGeom(T){
   const picW = Math.min((rowH - 2 * pad) * 16 / 9, colW[1] - 2 * pad);
   return { x0: xs[0], x1: xs[5], tw: xs[5] - xs[0], y0: top, thH: head - top, yEnd: bottom, rowH, pad, picW, colW, colX };
 }
+// Camera frames written on a panel. A move is written once, on the panel where the camera starts moving (its frames,
+// arrow and label); a panel where no move starts gets one frame only: where the camera rests, or where the move that is
+// still running from an earlier panel ends. Returns the first key's index in the cut and the keys to draw.
+function pdfKeys(e){
+  const K = camKeys(e.c), cf = cutFrames(e.c), end = e.off + e.p.frames;
+  if (!K.length) return { from: 0, keys: e.c.panels.some(isBigPaper) ? [{ f: 0, ...CAM0 }] : [] };
+  let a = -1, b = -1, rest = 0;
+  for (let i = 0; i + 1 < K.length; i++){
+    if (sameCam(K[i], K[i + 1])) continue;
+    const f = Math.min(K[i].f + 1, cf - 1);   // the first frame that differs from key i
+    if (f < e.off) rest = i + 1;
+    else if (f < end){ if (a < 0) a = i; b = i + 1; }
+  }
+  return a < 0 ? { from: rest, keys: [K[rest]] } : { from: a, keys: K.slice(a, b + 1) };
+}
+const camMid = cs => [(cs[0][0] + cs[2][0]) / 2, (cs[0][1] + cs[2][1]) / 2];
+// Lines from a corner of frame A to a corner of frame B that leave both frames wholly on one side (at most one per
+// side). n = unit normal pointing away from the frames.
+function outerLines(A, B){
+  const out = [], all = [...A, ...B], ca = camMid(A), cb = camMid(B), dl = Math.hypot(cb[0] - ca[0], cb[1] - ca[1]) || 1;
+  const pairs = []; for (const same of [true, false]) for (const p of [2, 3, 1, 0]) for (const q of [2, 3, 1, 0]) if ((p === q) === same) pairs.push([p, q]);
+  for (const [p, q] of pairs){
+    const dx = B[q][0] - A[p][0], dy = B[q][1] - A[p][1], len = Math.hypot(dx, dy); if (len < 1.2) continue;
+    for (const sg of [1, -1]){
+      const n = [-dy / len * sg, dx / len * sg];
+      if (all.some(([x, y]) => (x - A[p][0]) * n[0] + (y - A[p][1]) * n[1] > .02)) continue;
+      const lead = ((A[p][0] - ca[0]) * (cb[0] - ca[0]) + (A[p][1] - ca[1]) * (cb[1] - ca[1])) / dl + (p === q ? 1e3 : 0);
+      const i = out.findIndex(o => o.n[0] * n[0] + o.n[1] * n[1] > 0), o = { P0: A[p], P1: B[q], n, lead };
+      if (i < 0) out.push(o); else if (lead > out[i].lead + 1e-3) out[i] = o;
+    }
+  }
+  return out;
+}
+// How much of the drawing lies within 1 mm of a line (points given in mm from the picture's top-left corner).
+function inkNear(it, k, P, Q){
+  const st = artOf(it.e.p.id), dx = Q[0] - P[0], dy = Q[1] - P[1], L2 = dx * dx + dy * dy || 1; let n = 0;
+  for (const layer of [st.line, st.fill]) for (const { p } of layer) for (let i = 0; i < p.length; i += 3){
+    const x = (p[i] - it.vr.x) * k - P[0], y = (p[i + 1] - it.vr.y) * k - P[1], t = clamp((x * dx + y * dy) / L2, 0, 1);
+    if (Math.hypot(x - t * dx, y - t * dy) < 1 + p[i + 2] * k) n++;
+  }
+  return n;
+}
+/* Arrows and labels of a panel's camera move, in mm from the picture's top-left corner at scale k.
+   PAN: along the outside of the two frames, on the side with less drawing under it (bottom / right when equal), the label
+   further out, so neither covers what the camera sees. ext = room they need outside the picture on each side.
+   T.U / T.B inside one frame: corner to corner (the corner that travels farthest). */
+const CAM_LANE = 5.2;
+function camArrows(it, k){
+  const { keys, from, vr } = it, cut = it.e.c, K = camKeys(cut), w = vr.w * k, h = vr.h * k;
+  const pts = keys.map(q => camCorners(q).map(([x, y]) => [(x - vr.x) * k, (y - vr.y) * k]));
+  const ext = { l: 0, t: 0, r: 0, b: 0 }, arrows = [], firstMove = K.findIndex((q, i) => i + 1 < K.length && !sameCam(q, K[i + 1]));
+  const m = measureCtx();
+  const over = ps => { let l = 0, t = 0, r = 0, b = 0; for (const [x, y] of ps){ l = Math.max(l, -x); t = Math.max(t, -y); r = Math.max(r, x - w); b = Math.max(b, y - h); } return { l, t, r, b }; };
+  for (let i = 0; i + 1 < keys.length; i++){
+    const a = keys[i], b = keys[i + 1], A = pts[i], B = pts[i + 1]; if (sameCam(a, b)) continue;
+    // the user's own label is written once per cut, at its first move
+    const text = cut.camera.label ? (from + i === firstMove ? cut.camera.label : '') : camLabel(a, b);
+    m.font = `700 28px ${UIF}`; const tw = m.measureText(text).width / 10;
+    const zoom = Math.abs(Math.log(b.s / a.s)) > .03, small = a.s < b.s ? a : b, big = small === a ? b : a;
+    const inside = zoom && camCorners(small).every(([x, y]) => insideCam(big, x, y, W * small.s * .15));
+    const lines = inside ? [] : outerLines(A, B);
+    if (!lines.length){
+      let P0 = camMid(A), P1 = camMid(B), best = -1;
+      if (zoom) for (const q of [2, 3, 1, 0]){ const d = Math.hypot(B[q][0] - A[q][0], B[q][1] - A[q][1]); if (d > best + .3){ best = d; P0 = A[q]; P1 = B[q]; } }
+      if (Math.hypot(P1[0] - P0[0], P1[1] - P0[1]) < 1.2){ P0 = camMid(A); P1 = camMid(B); }
+      // the label goes beside the arrow, flipped to its left when it would run off the picture
+      const mx = (P0[0] + P1[0]) / 2, my = (P0[1] + P1[1]) / 2, left = mx + 1.2 + tw > w - .5;
+      arrows.push({ P0, P1, text, x: left ? Math.max(.5 + tw / 2, mx - 1.2 - tw / 2) : mx + 1.2 + tw / 2, y: my, rot: 0 });
+      continue;
+    }
+    // near-level and near-upright arrows would lie on the frames' own edges, so they are moved out a little
+    for (const o of lines){
+      const off = 1.4 * clamp(1 - Math.min(Math.abs(o.n[0]), Math.abs(o.n[1])) / .35, 0, 1);
+      o.P0 = [o.P0[0] + o.n[0] * off, o.P0[1] + o.n[1] * off]; o.P1 = [o.P1[0] + o.n[0] * off, o.P1[1] + o.n[1] * off];
+      const mid = [(o.P0[0] + o.P1[0]) / 2, (o.P0[1] + o.P1[1]) / 2];
+      const taken = arrows.some(q => Math.hypot((q.P0[0] + q.P1[0]) / 2 - mid[0], (q.P0[1] + q.P1[1]) / 2 - mid[1]) < 3);
+      o.mid = mid; o.cost = inkNear(it, k, o.P0, o.P1) + (taken ? 1e6 : 0);
+    }
+    const pref = o => Math.abs(o.n[1]) > .02 ? o.n[1] : o.n[0];
+    lines.sort((p, q) => pref(q) - pref(p));
+    const o = lines[1] && lines[1].cost < lines[0].cost * .8 ? lines[1] : lines[0], n = o.n;
+    // label: level, else turned along the arrow, else in the strip just above / below the picture
+    const box = (x, y, rot) => { const c = Math.cos(rot), s = Math.sin(rot); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [x + c * p * tw / 2 - s * q * 1.5, y + s * p * tw / 2 + c * q * 1.5]); };
+    const at = (d, rot) => ({ x: o.mid[0] + n[0] * d, y: o.mid[1] + n[1] * d, rot });
+    let ang = Math.atan2(o.P1[1] - o.P0[1], o.P1[0] - o.P0[0]); if (ang > Math.PI / 2 + 1e-6) ang -= Math.PI; else if (ang <= -Math.PI / 2 + 1e-6) ang += Math.PI;
+    const up = n[1] < 0;
+    const cands = [at(Math.abs(n[0]) * tw / 2 + Math.abs(n[1]) * 1.5 + .7, 0), at(2.2, ang),
+      { x: clamp(o.mid[0], tw / 2, Math.max(tw / 2, w - tw / 2)), y: up ? -3.4 : h + 3.4, rot: 0 }];
+    const lab = !text ? null : cands.find(c => { const v = over(box(c.x, c.y, c.rot)); return Math.max(v.l, v.t, v.r, v.b) <= CAM_LANE; }) || cands[2];
+    // the arrowhead is 0.7 mm to either side of the line
+    const v = over([...(lab ? box(lab.x, lab.y, lab.rot) : []), ...[o.P0, o.P1].flatMap(([x, y]) => n[0] || n[1] ? [[x, y], [x + n[0] * .7, y + n[1] * .7]] : [[x, y]])]);
+    for (const q of ['l', 't', 'r', 'b']) ext[q] = Math.max(ext[q], v[q]);
+    arrows.push({ P0: o.P0, P1: o.P1, text, ...(lab || { x: 0, y: 0, rot: 0 }) });
+  }
+  return { pts, arrows, ext };
+}
 /* Normally one row per panel. The picture shows the panel's paper, grown to take in the camera frames drawn on it
-   (all keys on the cut's first panel, the last key on its other panels), at the screen's scale on the sheet:
-   a tall picture runs down over several rows; a wide one extends over the note columns (up to 秒) and its notes
-   go in an extra row below. Rows of one panel never split across pages. */
+   (pdfKeys), at the screen's scale on the sheet: a tall picture runs down over several rows; a wide one extends over
+   the note columns (up to 秒) and its notes go in an extra row below. Rows of one panel never split across pages.
+   Room for a PAN arrow outside the picture is taken from the cell, shrinking the picture slightly when there is none. */
 function pdfItem(e, G, maxRows = PDF_ROWS){
   const pg = paperOf(e.p), hasText = !!(e.p.action.trim() || e.p.dialogue.trim());
-  const K = camKeys(e.c), keys = K.length ? K : [{ f: 0, ...CAM0 }];
-  const shown = !(K.length || e.c.panels.some(isBigPaper)) ? [] : e.pi === 0 ? keys : [keys[keys.length - 1]];
+  const { from, keys: shown } = pdfKeys(e);
   let x0 = pg.x, y0 = pg.y, x1 = pg.x + pg.w, y1 = pg.y + pg.h;
   for (const k of shown) for (const [x, y] of camCorners(k)){ x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   const pad = shown.length && (x0 < pg.x || y0 < pg.y || x1 > pg.x + pg.w || y1 > pg.y + pg.h) ? 12 : 0;
@@ -3807,10 +3960,19 @@ function pdfItem(e, G, maxRows = PDF_ROWS){
   const fit = rows => Math.min(G.picW / W, maxW / vr.w, (G.rowH * Math.min(rows, need) - 2 * G.pad) / vr.h);
   let k = fit(maxRows), wide = vr.w * k > G.picW + .01;
   if (wide && hasText){ k = fit(maxRows - 1); wide = vr.w * k > G.picW + .01; }
-  const pw = vr.w * k, ph = vr.h * k;
-  const picRows = clamp(Math.ceil((ph + 2 * G.pad) / G.rowH - 1e-6), 1, maxRows);
+  const picRows = clamp(Math.ceil((vr.h * k + 2 * G.pad) / G.rowH - 1e-6), 1, maxRows);
+  const it = { e, pg, vr, keys: shown, from, wide, picRows, cam: null };
+  if (shown.length){
+    const k0 = k, availW = wide ? maxW : G.colW[1] - 2 * G.pad, availH = G.rowH * picRows - 2 * G.pad;
+    it.cam = camArrows(it, k);
+    for (let i = 0; i < 4; i++){
+      const x = it.cam.ext, k1 = Math.min(k0, (availW - x.l - x.r) / vr.w, (availH - x.t - x.b) / vr.h);
+      if (Math.abs(k1 - k) < 1e-7) break;
+      k = k1; it.cam = camArrows(it, k);
+    }
+  }
   const noteRow = wide && hasText ? picRows : 0;
-  return { e, pg, vr, shown, k, pw, ph, wide, picRows, noteRow, n: Math.max(picRows, noteRow + (noteRow ? 1 : 0)) };
+  return Object.assign(it, { k, pw: vr.w * k, ph: vr.h * k, noteRow, n: Math.max(picRows, noteRow + (noteRow ? 1 : 0)) });
 }
 /* A new scene (not the first) starts on a new page, leaving the rest of the previous page blank, and its name takes
    the first row. The cut after it then has one row fewer, so it never gets pushed off the scene's first page. */
@@ -3832,61 +3994,30 @@ function pdfPages(T){
   if (cur.length) pages.push(cur);
   return pages;
 }
+// One path for shaft and head, so that a translucent arrow has no darker overlap.
 function arrowTo(c, x0, y0, x1, y1, head){
-  const a = Math.atan2(y1 - y0, x1 - x0);
-  c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+  const a = Math.atan2(y1 - y0, x1 - x0), b = head * Math.cos(.42);
+  c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1 - b * Math.cos(a), y1 - b * Math.sin(a)); c.stroke();
   c.beginPath(); c.moveTo(x1, y1); c.lineTo(x1 - head * Math.cos(a - .42), y1 - head * Math.sin(a - .42)); c.lineTo(x1 - head * Math.cos(a + .42), y1 - head * Math.sin(a + .42)); c.closePath(); c.fill();
 }
-// Camera frames. A cut's first panel carries the whole move: one rectangle per key (A, B, ...), an arrow between
-// consecutive keys and PAN / T.U / T.B / ROLL (or the user's label). Its later panels show only the last key's frame.
+// Camera frames (one rectangle per key, A, B, ...), arrows between them and PAN / T.U / T.B / ROLL or the user's label.
+// Frames and arrows are half transparent so that the drawing shows through; the letters stay solid to be readable.
+const PDF_CAM_ALPHA = .5;
 function drawPdfCamera(c, items){
   for (const it of items){
-    if (it.scene || !it.shown.length) continue;
-    const cut = it.e.c, keys = it.shown, first = it.e.pi === 0, multi = camKeys(cut).length > 1;
-    const pts = keys.map(k => camCorners(k).map(([x, y]) => [it.px + (x - it.vr.x) * it.k, it.py + (y - it.vr.y) * it.k]));
-    c.save(); c.beginPath(); c.rect(it.px - .3, it.py - .3, it.pw + .6, it.ph + .6); c.clip();
-    c.strokeStyle = CAMRED; c.fillStyle = CAMRED; c.lineJoin = 'round';
-    pts.forEach((cs, i) => {
-      c.lineWidth = .35; polyPath(c, cs); c.stroke();
-      if (multi){ c.font = `700 3px ${MONOF}`; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(keyName(first ? i : camKeys(cut).length - 1), cs[0][0] + .8, cs[0][1] + .6); }
-    });
-    let labeled = false;
-    for (let i = 0; first && i + 1 < keys.length; i++){
-      const A = pts[i], B = pts[i + 1]; if (sameCam(keys[i], keys[i + 1])) continue;
-      const text = cut.camera.label ? (labeled ? '' : cut.camera.label) : camLabel(keys[i], keys[i + 1]);
-      labeled = true;
-      // T.U / T.B: corner to corner (the corner that travels farthest).
-      // PAN: from the start frame's leading edge to the end frame's, at the edge of the frames (bottom or right side
-      // first) and pulled slightly inside them, so the arrow stays off the middle of the picture.
-      const zoom = Math.abs(Math.log(keys[i + 1].s / keys[i].s)) > .03, mid = cs => [(cs[0][0] + cs[2][0]) / 2, (cs[0][1] + cs[2][1]) / 2];
-      let P0 = mid(A), P1 = mid(B), side = null;
-      if (zoom){ let best = -1; for (const q of [2, 3, 1, 0]){ const d = Math.hypot(B[q][0] - A[q][0], B[q][1] - A[q][1]); if (d > best + .3){ best = d; P0 = A[q]; P1 = B[q]; } } }
-      else {
-        const ca = mid(A), cb = mid(B), dx = cb[0] - ca[0], dy = cb[1] - ca[1], len = Math.hypot(dx, dy);
-        if (len > 1.2){
-          const ux = dx / len, uy = dy / len; let best = -Infinity, q0 = 2;
-          for (const q of [2, 3, 1, 0]){ const v = (A[q][0] - ca[0]) * ux + (A[q][1] - ca[1]) * uy; if (v > best + 1e-3){ best = v; q0 = q; } }
-          const sg = ((ca[0] - A[q0][0]) * -uy + (ca[1] - A[q0][1]) * ux) >= 0 ? 1 : -1;
-          side = [-uy * sg, ux * sg];   // unit normal pointing into the frames
-          P0 = [A[q0][0] + side[0] * 1.6, A[q0][1] + side[1] * 1.6]; P1 = [B[q0][0] + side[0] * 1.6, B[q0][1] + side[1] * 1.6];
-        }
-      }
-      if (Math.hypot(P1[0] - P0[0], P1[1] - P0[1]) < 1.2){ P0 = mid(A); P1 = mid(B); side = null; }
-      if (Math.hypot(P1[0] - P0[0], P1[1] - P0[1]) >= 1.2){ c.lineWidth = .3; arrowTo(c, P0[0], P0[1], P1[0], P1[1], 1.6); }
-      if (text && side){
-        // PAN: the label sits just inside the arrow, centred on it
-        c.font = `700 2.8px ${UIF}`; c.textBaseline = 'middle'; c.textAlign = 'center';
-        const tw = c.measureText(text).width, mx = (P0[0] + P1[0]) / 2 + side[0] * 2.4, my = (P0[1] + P1[1]) / 2 + side[1] * 2.4;
-        const tx = clamp(mx, it.px + .5 + tw / 2, it.px + it.pw - .5 - tw / 2), ty = clamp(my, it.py + 2, it.py + it.ph - 2);
-        c.save(); c.lineWidth = .9; c.strokeStyle = '#fff'; c.strokeText(text, tx, ty); c.restore(); c.fillText(text, tx, ty);
-      } else if (text){
-        const mx = (P0[0] + P1[0]) / 2, my = (P0[1] + P1[1]) / 2;
-        c.font = `700 2.8px ${UIF}`; c.textAlign = 'left'; c.textBaseline = 'middle';
-        // beside the arrow, flipped to its left when it would run off the picture
-        const tw = c.measureText(text).width, left = mx + 1.2 + tw > it.px + it.pw - .5, tx = left ? Math.max(it.px + .5 + tw, mx - 1.2) : mx + 1.2;
-        c.textAlign = left ? 'right' : 'left';
-        c.save(); c.lineWidth = .9; c.strokeStyle = '#fff'; c.strokeText(text, tx, my); c.restore(); c.fillText(text, tx, my);
-      }
+    if (it.scene || !it.cam) continue;
+    const { pts, arrows, ext } = it.cam, multi = camKeys(it.e.c).length > 1;
+    c.save(); c.beginPath(); c.rect(it.px - ext.l - .3, it.py - ext.t - .3, it.pw + ext.l + ext.r + .6, it.ph + ext.t + ext.b + .6); c.clip();
+    c.translate(it.px, it.py); c.strokeStyle = CAMRED; c.fillStyle = CAMRED; c.lineJoin = 'round';
+    c.globalAlpha = PDF_CAM_ALPHA;
+    for (const cs of pts){ c.lineWidth = .35; polyPath(c, cs); c.stroke(); }
+    for (const { P0, P1 } of arrows) if (Math.hypot(P1[0] - P0[0], P1[1] - P0[1]) >= 1.2){ c.lineWidth = .3; arrowTo(c, P0[0], P0[1], P1[0], P1[1], 1.6); }
+    c.globalAlpha = 1;
+    if (multi) pts.forEach((cs, i) => { c.font = `700 3px ${MONOF}`; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(keyName(it.from + i), cs[0][0] + .8, cs[0][1] + .6); });
+    for (const { text, x, y, rot } of arrows){
+      if (!text) continue;
+      c.save(); c.translate(x, y); c.rotate(rot); c.font = `700 2.8px ${UIF}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.lineWidth = .9; c.strokeStyle = '#fff'; c.strokeText(text, 0, 0); c.fillText(text, 0, 0); c.restore();
     }
     c.restore();
   }
@@ -3903,13 +4034,13 @@ function renderPdfPage(T, items, pageNo, pageCount, dpi, opt = {}){
   const sheet = T.bgPrint && tplImg(T);
   c.fillStyle = '#fff'; c.fillRect(0, 0, A4W, A4H);
   if (sheet) c.drawImage(sheet, 0, 0, A4W, A4H);
-  const ink = '#18212a', rule = '#3a434c', yr = r => y0 + thH + rowH * r;
+  const ink = '#18212a', rule = '#3a434c', face = pdfFace(T), yr = r => y0 + thH + rowH * r;
   const pn = T.pageNo; c.textAlign = pn.align; c.textBaseline = 'alphabetic'; c.fillStyle = ink; c.font = `600 ${pn.size}px ${MONOF}`;
   c.fillText(pdfPageNo(T, pageNo, pageCount), pn.x, pn.y);
   c.strokeStyle = rule; c.lineWidth = .3;
   if (!sheet){
     c.fillStyle = '#eef1f4'; c.fillRect(x0, y0, tw, thH);
-    c.fillStyle = ink; c.font = `700 2.9px ${UIF}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = ink; c.font = `700 2.9px ${face}`; c.textAlign = 'center'; c.textBaseline = 'middle';
     PDF_COLS.forEach((t, i) => c.fillText(t, colX[i] + colW[i] / 2, y0 + thH / 2 + .2, colW[i] - 1));
     c.strokeRect(x0, y0, tw, yEnd - y0);
     for (let i = 1; i < 5; i++){ c.beginPath(); c.moveTo(colX[i], y0); c.lineTo(colX[i], yEnd); c.stroke(); }
@@ -3937,7 +4068,7 @@ function renderPdfPage(T, items, pageNo, pageCount, dpi, opt = {}){
       // the scene's name across the whole row (no column rules), larger than the notes
       const y = yr(it.r0);
       c.fillStyle = '#fff'; c.fillRect(x0 + .2, y + .2, tw - .4, rowH - .4);
-      c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${PDF_SCENE_FONT}px ${UIF}`;
+      c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${PDF_SCENE_FONT}px ${face}`;
       c.fillText(it.scene, colX[1] + colW[1] / 2, y + rowH / 2, colW[1] + 2 * colW[0] - 4);   // centred on the 画面 column
       continue;
     }
@@ -3948,9 +4079,11 @@ function renderPdfPage(T, items, pageNo, pageCount, dpi, opt = {}){
     }
     // picture: the panel's whole paper at the sheet's scale, centred in the 画面 column (a wide paper starts at the
     // column's left margin and runs over the note columns; white covers the rules under it)
-    const px = it.wide ? colX[1] + G.pad : colX[1] + (colW[1] - G.picW) / 2, py = y + (rowH * it.picRows - it.ph) / 2;
+    const x = it.cam ? it.cam.ext : { l: 0, t: 0, r: 0, b: 0 }, fw = it.pw + x.l + x.r, fh = it.ph + x.t + x.b;
+    const px = (it.wide ? colX[1] + G.pad : colX[1] + (colW[1] - Math.max(G.picW, fw)) / 2) + x.l, py = y + (rowH * it.picRows - fh) / 2 + x.t;
     it.px = px; it.py = py;
     c.fillStyle = '#fff'; c.fillRect(px, py, it.pw, it.ph);
+    if (it.wide) c.fillRect(px - x.l + .2, py - x.t + .2, fw - .4, fh - .4);   // room for a PAN arrow over the note columns
     c.save(); c.beginPath(); c.rect(px, py, it.pw, it.ph); c.clip(); c.translate(px - it.vr.x * it.k, py - it.vr.y * it.k); renderArtTo(c, artOf(e.p.id), it.k); c.restore();
     if (!sameRect(it.vr, it.pg)){ c.save(); c.lineWidth = .15; c.strokeStyle = '#9aa4ae'; c.strokeRect(px + (it.pg.x - it.vr.x) * it.k, py + (it.pg.y - it.vr.y) * it.k, it.pg.w * it.k, it.pg.h * it.k); c.restore(); }
     c.lineWidth = .25; c.strokeStyle = rule; c.strokeRect(px, py, it.pw, it.ph);
@@ -3958,9 +4091,9 @@ function renderPdfPage(T, items, pageNo, pageCount, dpi, opt = {}){
     const ty = y + rowH * it.noteRow, th = spanH - rowH * it.noteRow;
     for (const [col, text] of [[2, e.p.action], [3, e.p.dialogue]]){
       if (!text.trim()) continue;
-      c.font = `400 ${PDF_FONT}px ${UIF}`; c.fillStyle = ink; c.textAlign = 'left'; c.textBaseline = 'top';
-      const lh = PDF_FONT * 1.5, maxW = colW[col] - 4, maxLines = Math.max(1, Math.floor((th - 4) / lh));
-      clipLines(c, wrapText(c, text.trim(), maxW), maxLines, maxW).forEach((l, i) => c.fillText(l, colX[col] + 2, ty + 2.4 + i * lh));
+      c.fillStyle = ink; c.textAlign = 'left'; c.textBaseline = 'top';
+      const ft = fitText(c, text.trim(), face, T.font.size, Math.max(1, colW[col] - 4), th - 4);
+      ft.lines.forEach((l, i) => c.fillText(l, colX[col] + 2, ty + 2.4 + i * ft.lh));
     }
     // 秒 is written once per cut, on its last panel; the page total adds up only what is written on this page
     const sx = colX[4] + colW[4] / 2; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
@@ -4054,6 +4187,8 @@ async function makePDF(T, onProgress){
   if (act) cancelAct();
   const list = scenes();
   await ensureBgAll(); await ensureFonts(allText() + baseName() + list.map((s, i) => sceneLabel(s, i)).join('') + '表紙シーン合計数秒' + PDF_COLS.join(''));
+  const fontOk = await loadPdfFace(T, pdfAllText());
+  if (!fontOk) toast(`フォント「${T.font.family}」を使えなかったため、標準のフォントで書き出します`, { ms: 7000 });
   await tplLoadImg(T);
   const sheets = pdfPages(T), pageCount = sheets.length, pages = [];
   const covers = []; for (let i = 0; i < list.length; i += coverRows()) covers.push(i);
@@ -4090,13 +4225,14 @@ function normTpl(o){
     const r = a.map(v => +v); for (let i = 0; i < r.length; i++){ if (!Number.isFinite(r[i]) || r[i] < lo || r[i] > hi || (i && r[i] < r[i - 1] + gap)) return d.slice(); }
     return r;
   };
-  const d = TPL0, pn = o.pageNo || {}, tt = o.total || {};
+  const d = TPL0, pn = o.pageNo || {}, tt = o.total || {}, ft = o.font || {};
   const bg = typeof o.bg === 'string' && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(o.bg) ? o.bg : null;
   return { kind: d.kind, v: 1, id: typeof o.id === 'string' && /^[\w-]{1,64}$/.test(o.id) ? o.id : uid(),
     name: String(o.name || '').slice(0, 40), xs: seq(o.xs, d.xs, 0, A4W, 3), ys: seq(o.ys, d.ys, 0, A4H, 3), pad: num(o.pad, 0, 10, d.pad),
     pageNo: { x: num(pn.x, 0, A4W, d.pageNo.x), y: num(pn.y, 0, A4H, d.pageNo.y), size: num(pn.size, 2, 12, d.pageNo.size),
       align: ['left', 'center', 'right'].includes(pn.align) ? pn.align : d.pageNo.align, fmt: ['no-of', 'of', 'n'].includes(pn.fmt) ? pn.fmt : d.pageNo.fmt },
     total: { x: num(tt.x, 0, A4W, d.total.x), y: num(tt.y, 0, A4H, d.total.y), size: num(tt.size, 2, 12, d.total.size), split: !!tt.split },
+    font: { family: cleanFont(ft.family), size: num(ft.size, 1.5, 6, d.font.size) },
     bg, bgPrint: !!(bg && o.bgPrint) };
 }
 const tplLS = () => { try { const a = JSON.parse(localStorage.getItem(TPL_KEY) || 'null'); return Array.isArray(a) ? a : null; } catch { return null; } };
@@ -4205,11 +4341,22 @@ const TE_HANDLES = () => {
 async function openTplEditor(T){
   TE.T = normTpl(structuredClone(T || { ...TPL0, name: '' })); if (!T) TE.T.id = uid();
   TE.page = 0; TE.pages = null;
-  await ensureBgAll(); await ensureFonts(allText() + PDF_COLS.join('') + scenes().map((s, i) => sceneLabel(s, i)).join(''));
+  await ensureBgAll(); await ensureFonts(pdfAllText());
   await tplLoadImg(TE.T);
   $('#tplName').value = TE.T.name;
   $('#tplEd').hidden = false;
-  teFields(); teLayout();
+  TE.ownFont = false; teFields(); teLayout(); teLoadFont();
+}
+// The font takes a moment to arrive the first time: the preview is drawn again once it is here.
+async function teLoadFont(){
+  const T = TE.T, name = T.font.family, note = $('#tplFontNote');
+  note.textContent = name ? 'フォントを読み込んでいます…' : ''; note.hidden = !name;
+  const ok = await loadPdfFace(T, pdfAllText());
+  if (TE.T !== T || T.font.family !== name) return;
+  const own = name && !PDF_FACES.some(f => f[0] === name);
+  note.textContent = !ok ? (own ? 'この端末ではこのフォントを使えません。標準のフォントで書き出します。' : 'フォントを読み込めませんでした。ネットにつながっているか確認してください。')
+    : own ? 'このフォントが入っていない端末(iPad など)では、標準のフォントになります。' : '';
+  note.hidden = !note.textContent; teDraw();
 }
 function teGet(k){ return k.split('.').reduce((o, p) => o[p], TE.T); }
 function teSet(k, v){ const ps = k.split('.'), last = ps.pop(); ps.reduce((o, p) => o[p], TE.T)[last] = v; }
@@ -4218,6 +4365,9 @@ function teFields(){
     if (el === document.activeElement) continue;
     const v = teGet(el.dataset.k); el.value = typeof v === 'boolean' ? (v ? '1' : '0') : typeof v === 'number' ? +v.toFixed(1) : v;
   }
+  const fam = TE.T.font.family, own = TE.ownFont || !PDF_FACES.some(f => f[0] === fam);
+  $('#tplFont').value = own ? '*' : fam; $('#tplFontOwn').hidden = !own;
+  if ($('#tplFontName') !== document.activeElement) $('#tplFontName').value = own ? fam : '';
   $('#tplBgPrint').checked = TE.T.bgPrint; $('#tplBgPrint').disabled = !TE.T.bg; $('#tplBgDel').disabled = !TE.T.bg;
 }
 // keep the borders in order (at least 3 mm apart) and on the sheet; the header line at least 3 mm under the top
@@ -4227,6 +4377,7 @@ function teConstrain(k, v){
     const a = T[arr], j = +i, max = arr === 'xs' ? A4W : A4H, gap = n => arr === 'ys' && n === 2 ? 20 : 3;   // rows need room
     return clamp(v, j ? a[j - 1] + gap(j) : 0, j < a.length - 1 ? a[j + 1] - gap(j + 1) : max);
   }
+  if (k === 'font.size') return clamp(v, 1.5, 6);
   if (k === 'pad') return clamp(v, 0, 10);
   if (/\.size$/.test(k)) return clamp(v, 2, 12);
   if (/\.x$/.test(k)) return clamp(v, 0, A4W);
@@ -4240,6 +4391,12 @@ $('#tplSide').addEventListener('input', e => {
   TE.pages = null; teDraw();
 });
 $('#tplSide').addEventListener('change', e => { if (e.target.dataset.k) teFields(); });
+$('#tplFont').innerHTML = PDF_FACES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('') + '<option value="*">この端末のフォント名を入力…</option>';
+$('#tplFont').onchange = e => {
+  TE.ownFont = e.target.value === '*'; TE.T.font.family = TE.ownFont ? '' : e.target.value;
+  teFields(); teLoadFont(); if (TE.ownFont) $('#tplFontName').focus();
+};
+$('#tplFontName').onchange = e => { TE.T.font.family = cleanFont(e.target.value); teLoadFont(); };
 $('#tplName').oninput = e => { TE.T.name = e.target.value.slice(0, 40); };
 $('#tplBgPrint').onchange = e => { TE.T.bgPrint = e.target.checked; teDraw(); };
 $('#tplBgDel').onclick = () => { TE.T.bg = null; TE.T.bgPrint = false; teFields(); teDraw(); };
