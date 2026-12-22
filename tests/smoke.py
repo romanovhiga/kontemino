@@ -366,6 +366,29 @@ async def main():
         odd = await ev("normTpl({ kind: 'kontemino-template', xs: [1, 2], ys: [50, 40, 10], pad: 99, bg: 'javascript:1' })")
         check('template validation', bad and odd['xs'] == (await ev('TPL0.xs')) and odd['pad'] == 10 and odd['bg'] is None, str(odd)[:200])
         if await ev("$('#dlg').open"): await page.keyboard.press('Escape')
+        # fonts: kept in the template, unsafe characters dropped, templates without a font still read
+        fo = await ev("[normTpl({ kind: 'kontemino-template', font: { family: 'A\"; b', size: 99 } }).font, normTpl({ kind: 'kontemino-template' }).font]")
+        check('template font', fo == [{'family': 'A b', 'size': 6}, {'family': '', 'size': 3.2}], str(fo))
+        await page.click('#bPdf'); await page.click('dialog [data-a="new"]'); await page.wait_for_selector('#tplEd:not([hidden])')
+        await page.select_option('#tplFont', '*'); await page.fill('#tplFontName', 'No Such Font'); await page.press('#tplFontName', 'Tab'); await page.wait_for_timeout(200)
+        check('template font by name', await ev('TE.T.font.family') == 'No Such Font' and '使えません' in await ev("$('#tplFontNote').textContent"))
+        await page.select_option('#tplFont', ''); check('template font back to standard', await ev("TE.T.font.family") == '' and await ev("$('#tplFontOwn').hidden"))
+        await page.click('#tplCancel')
+        # notes are never cut off: every character is there and the lines fit the cell
+        ft = await ev("(() => { const t = 'カーテンが風で大きくふくらむ。「……ーーーーーー」'.repeat(16), c = measureCtx(), f = fitText(c, t, UIF, 3.2, 31, 46); return [f.lines.join('') === t, f.lines.length * f.lh <= 46.001, f.size < 3.2, Math.max(...f.lines.map(l => c.measureText(l).width)) <= 32.7, fitText(c, '短い', UIF, 3.2, 31, 46).size]; })()")
+        check('long notes shrink to fit', ft == [True, True, True, True, 3.2], str(ft))
+        # camera moves are written on the panel they start in; the other panels get one frame
+        cam = await ev('''(() => {
+          const P = (id, frames) => ({ id, frames, action: '', dialogue: '' }), k = (f, x, y, s = 1) => ({ f, x, y, s, r: 0 });
+          const G = pdfGeom(TPL0), run = (keys, ...ps) => { const c = { id: 'x', panels: ps, camera: { keys, ease: false, label: '' } }; let off = 0; return ps.map((p, pi) => { const it = pdfItem({ c, ci: 0, p, pi, start: 0, off }, G); off += p.frames; return it; }); };
+          const show = its => its.map(it => it.keys.map((_, i) => keyName(it.from + i)).join('') + ':' + it.cam.arrows.map(a => a.text).join());
+          const clear = it => it.cam.arrows.every(a => it.cam.pts.every(cs => [0, .25, .5, .75, 1].every(t => { const x = a.P0[0] + (a.P1[0] - a.P0[0]) * t, y = a.P0[1] + (a.P1[1] - a.P0[1]) * t; return !(x > cs[0][0] + .05 && x < cs[2][0] - .05 && y > cs[0][1] + .05 && y < cs[2][1] - .05); })));
+          const fits = it => it.pw + it.cam.ext.l + it.cam.ext.r <= (it.wide ? G.colX[4] - G.colX[1] : G.colW[1]) + .05 && it.ph + it.cam.ext.t + it.cam.ext.b <= G.rowH * it.picRows + .05;
+          const pans = [[2540, -540], [2880, 540], [960, -540], [-900, -200], [1300, 700]].flatMap(([x, y]) => run([k(0, 960, 540), k(40, x, y)], P('a', 48)));
+          return { later: show(run([k(24, 960, 540), k(32, 800, 450, .75)], P('a', 24), P('b', 24))), across: show(run([k(12, 960, 540), k(36, 800, 450, .75)], P('a', 24), P('b', 24))),
+            edge: show(run([k(23, 960, 540), k(32, 800, 450, .75)], P('a', 24), P('b', 24))), clear: pans.map(clear), fits: pans.map(fits), n: pans.map(it => it.cam.arrows.length) }; })()''')
+        check('camera move only on its own panel', cam['later'] == ['A:', 'AB:QuickT.U'] and cam['across'] == ['AB:T.U', 'B:'] and cam['edge'] == ['A:', 'AB:QuickT.U'], str(cam))
+        check('PAN arrow stays off the camera frames', all(cam['clear']) and all(cam['fits']) and cam['n'] == [1] * 5, str(cam))
         # scenes: every scene after the first starts a page with its name in the first row; a cover sheet comes first
         lay = await ev("(() => { const P = pdfPages(TPL0); return { pages: P.length, heads: P.flatMap((pg, i) => pg.filter(it => it.scene).map(it => [i, it.r0, pg.indexOf(it)])), firsts: P.map(pg => pg.find(it => !it.scene)).map(it => it && it.e.pi === 0 && (it.e.ci === 0 || !!it.e.c.scene)), nsc: scenes().length }; })()")
         check('pdf scene page breaks', len(lay['heads']) == lay['nsc'] - 1 and all(h[1] == 0 and h[2] == 0 for h in lay['heads']), str(lay))
