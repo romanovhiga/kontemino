@@ -15,7 +15,7 @@
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
 <style>
 /* Layout: a drawing desk with the storyboard paper at its centre, the cut sheet on the right, the film-strip timeline under the paper */
 :root{
@@ -23,7 +23,7 @@
   --blue:#2a76b8; --blue-soft:#d8e8f5; --red:#c93c32; --red-soft:#f7dedb; --bm:#2f8f47; --block:#ffffff; --track:#d6dde3;
   --paper:#ffffff; --aclip:#dcefe4; --aclip-b:#7fb596; --wave:#2f7d52;
   --f-ui:"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif;
-  --f-num:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --f-num:"IBM Plex Sans",Arial,Helvetica,sans-serif;   /* plain zero (no dot or slash), equal-width digits */
   --gut-l:max(16px, env(safe-area-inset-left, 0px));
   --gut-r:max(16px, env(safe-area-inset-right, 0px));
 }
@@ -543,10 +543,10 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.25.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.25.2';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
-const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
+const NUMF = '"IBM Plex Sans",Arial,Helvetica,sans-serif';   // same as --f-num: a plain zero, so 0 is not mistaken for 8
 const $ = (s, r = document) => r.querySelector(s);
 const pad2 = n => String(n).padStart(2, '0');
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -1422,7 +1422,7 @@ function paintCamera(c, S, m){
   const on = Ed.tool === 'camera', K = camKeys(cc.cut);
   if (!on && !K.length) return;
   const poly = cs => polyPath(c, cs.map(([x, y]) => S(x, y)));
-  const letter = (k, i, size, color) => { const [a, b] = S(...camCorners(k)[0]); c.fillStyle = color; c.font = `700 ${size}px ${MONOF}`; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(keyName(i), a + 5, b + 4); };
+  const letter = (k, i, size, color) => { const [a, b] = S(...camCorners(k)[0]); c.fillStyle = color; c.font = `700 ${size}px ${NUMF}`; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(keyName(i), a + 5, b + 4); };
   if (on){
     if (K.length > 1){ polyPath(c, K.map(k => S(k.x, k.y)), true); c.lineWidth = 1; c.strokeStyle = 'rgba(214,69,61,.45)'; c.stroke(); }
     K.forEach((k, i) => { if (i === cc.key) return; poly(camCorners(k)); c.setLineDash([4, 4]); c.lineWidth = 1; c.strokeStyle = 'rgba(214,69,61,.6)'; c.stroke(); c.setLineDash([]); letter(k, i, 12, 'rgba(214,69,61,.85)'); });
@@ -1919,7 +1919,7 @@ function fitText(ctx, text, family, size, maxW, maxH){
 }
 function rr(ctx, x, y, w, h, r){ ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
 function tag(ctx, text, x, y, alignRight){
-  ctx.font = `600 34px ${MONOF}`; const w = ctx.measureText(text).width; const bw = w + 32, bh = 56; const bx = alignRight ? x - bw : x;
+  ctx.font = `600 34px ${NUMF}`; const w = ctx.measureText(text).width; const bw = w + 32, bh = 56; const bx = alignRight ? x - bw : x;
   ctx.fillStyle = 'rgba(16,20,26,.78)'; rr(ctx, bx, y, bw, bh, 8); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + 16, y + bh / 2 + 1);
 }
@@ -1954,7 +1954,7 @@ async function ensureFonts(text){
   try {
     await Promise.race([Promise.all([
       document.fonts.load(`400 40px "Zen Kaku Gothic New"`, t), document.fonts.load(`500 40px "Zen Kaku Gothic New"`, t),
-      document.fonts.load(`700 40px "Zen Kaku Gothic New"`, t), document.fonts.load(`600 40px "IBM Plex Mono"`, 'C-0123456789:+/ No.')
+      document.fonts.load(`700 40px "Zen Kaku Gothic New"`, t), document.fonts.load(`600 40px "IBM Plex Sans"`, 'C-0123456789:+/ No.')
     ]), new Promise(r => setTimeout(r, 5000))]);
   } catch {}
 }
@@ -4070,7 +4070,7 @@ function drawPdfCamera(c, items){
     for (const cs of pts){ c.lineWidth = .35; polyPath(c, cs); c.stroke(); }
     for (const { path } of arrows) if (pathLen(path) >= 1.2){ c.lineWidth = .3; arrowTo(c, path, 1.6); }
     c.globalAlpha = 1;
-    if (multi) pts.forEach((cs, i) => { c.font = `700 3px ${MONOF}`; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(keyName(it.from + i), cs[0][0] + .8, cs[0][1] + .6); });
+    if (multi) pts.forEach((cs, i) => { c.font = `700 3px ${NUMF}`; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(keyName(it.from + i), cs[0][0] + .8, cs[0][1] + .6); });
     for (const { text, x, y, rot } of arrows){
       if (!text) continue;
       c.save(); c.translate(x, y); c.rotate(rot); c.font = `700 2.8px ${UIF}`; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -4092,7 +4092,7 @@ function renderPdfPage(T, items, pageNo, pageCount, dpi, opt = {}){
   c.fillStyle = '#fff'; c.fillRect(0, 0, A4W, A4H);
   if (sheet) c.drawImage(sheet, 0, 0, A4W, A4H);
   const ink = '#18212a', rule = '#3a434c', face = pdfFace(T), yr = r => y0 + thH + rowH * r;
-  const pn = T.pageNo; c.textAlign = pn.align; c.textBaseline = 'alphabetic'; c.fillStyle = ink; c.font = `600 ${pn.size}px ${MONOF}`;
+  const pn = T.pageNo; c.textAlign = pn.align; c.textBaseline = 'alphabetic'; c.fillStyle = ink; c.font = `600 ${pn.size}px ${NUMF}`;
   c.fillText(pdfPageNo(T, pageNo, pageCount), pn.x, pn.y);
   c.strokeStyle = rule; c.lineWidth = .3;
   if (!sheet){
@@ -4131,7 +4131,7 @@ function renderPdfPage(T, items, pageNo, pageCount, dpi, opt = {}){
     }
     const e = it.e, y = yr(it.r0), spanH = rowH * it.n, last = e.pi === e.c.panels.length - 1;
     if (e.pi === 0){
-      c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = `600 ${Math.min(4.6, colW[0] * .42)}px ${MONOF}`;
+      c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = `600 ${Math.min(4.6, colW[0] * .42)}px ${NUMF}`;
       c.fillText(String(e.ci + 1), colX[0] + colW[0] / 2, y + 7);
     }
     // picture: the panel's whole paper at the sheet's scale, centred in the 画面 column (a wide paper starts at the
@@ -4165,7 +4165,7 @@ function renderPdfPage(T, items, pageNo, pageCount, dpi, opt = {}){
     const sx = colX[4] + colW[4] / 2; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
     if (last){
       const sy = y + spanH - 4;   // always at the bottom of the cut's last row
-      c.fillStyle = ink; c.font = `600 ${colW[4] > 16 ? 5 : Math.min(4.2, colW[4] * .3)}px ${MONOF}`; c.fillText(fmtSK(cutFrames(e.c)), sx, sy, colW[4] - 1);
+      c.fillStyle = ink; c.font = `600 ${colW[4] > 16 ? 5 : Math.min(4.2, colW[4] * .3)}px ${NUMF}`; c.fillText(fmtSK(cutFrames(e.c)), sx, sy, colW[4] - 1);
       pageSum += cutFrames(e.c);
     }
   }
