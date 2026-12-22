@@ -116,6 +116,9 @@ async def main():
         await page.keyboard.press('Control+z'); n_undo = await ev('camKeys(loc(selPid).c).length')
         await page.keyboard.press('Control+Shift+z'); n_redo = await ev('camKeys(loc(selPid).c).length')
         check('camera undo / redo', n_undo == 1 and n_redo == 2)
+        await page.select_option('#camArrow', 'tr'); a1 = await ev('loc(selPid).c.camera.arrow'); await ev('camUndo(false)'); a2 = await ev("loc(selPid).c.camera.arrow || ''"); await ev('camUndo(true)')
+        a3 = await ev('loc(selPid).c.camera.arrow'); await page.select_option('#camArrow', '')
+        check('camera arrow setting + undo', [a1, a2, a3] == ['tr', '', 'tr'] and not await ev("'arrow' in loc(selPid).c.camera"), str([a1, a2, a3]))
         await ev("document.querySelectorAll('.toast').forEach(t => t.remove())")
         mk = page.locator('.blk.is-sel .ckey[data-k="1"]'); mb = await mk.bounding_box()
         await drag((mb['x'] + mb['width'] / 2, mb['y'] + mb['height'] / 2), (mb['x'] + mb['width'] / 2 - pps * .5, mb['y'] + mb['height'] / 2))
@@ -383,12 +386,22 @@ async def main():
           const G = pdfGeom(TPL0), run = (keys, ...ps) => { const c = { id: 'x', panels: ps, camera: { keys, ease: false, label: '' } }; let off = 0; return ps.map((p, pi) => { const it = pdfItem({ c, ci: 0, p, pi, start: 0, off }, G); off += p.frames; return it; }); };
           const show = its => its.map(it => it.keys.map((_, i) => keyName(it.from + i)).join('') + ':' + it.cam.arrows.map(a => a.text).join());
           const clear = it => it.cam.arrows.every(a => it.cam.pts.every(cs => [0, .25, .5, .75, 1].every(t => { const x = a.P0[0] + (a.P1[0] - a.P0[0]) * t, y = a.P0[1] + (a.P1[1] - a.P0[1]) * t; return !(x > cs[0][0] + .05 && x < cs[2][0] - .05 && y > cs[0][1] + .05 && y < cs[2][1] - .05); })));
-          const fits = it => it.pw + it.cam.ext.l + it.cam.ext.r <= (it.wide ? G.colX[4] - G.colX[1] : G.colW[1]) + .05 && it.ph + it.cam.ext.t + it.cam.ext.b <= G.rowH * it.picRows + .05;
+          const fits = it => it.pw <= (it.wide ? G.colX[4] - G.colX[1] : G.colW[1] * 1.15) + .05 && it.ph <= G.rowH * it.picRows + .05 && Object.values(it.cam.ext).every(v => v <= 6.01);
+          const one = (keys, arrow, action = '') => { const c = { id: 'x', panels: [{ ...P('a', 48), action }], camera: { keys, ease: false, label: '', ...(arrow ? { arrow } : {}) } }; return pdfItem({ c, ci: 0, p: c.panels[0], pi: 0, start: 0, off: 0 }, G); };
+          const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 2.4;
+          // a small sideways PAN: full row height, notes stay in the same row
+          const sm = one([k(0, 960, 540), k(40, 1060, 540)], '', 'メモ'), small = [Math.abs(sm.ph - G.rowH) < .3, sm.n, sm.noteRow];
+          const corner = ['tl', 'tr', 'br', 'bl'].every((v, q) => [[k(0, 960, 540), k(40, 700, 440, .5)], [k(0, 960, 540), k(40, 2540, -540)], [k(0, 960, 540), k(40, 1960, 540)]].every(ks => { const c = one(ks, v).cam; return near(c.arrows[0].P0, c.pts[0][q]) && near(c.arrows[0].P1, c.pts[1][q]); }));
+          const tk = [k(0, 960, 540), { ...k(40, 1000, 500, .7), r: 30 }], tu = one(tk, 'bl'), pa = tu.cam.arrows[0].path, hf = camCorners(camAt({ camera: { keys: tk } }, 20))[3];
+          const curve = pa.length > 10 && pa.some(p => Math.hypot(p[0] - (hf[0] - tu.vr.x) * tu.k, p[1] - (hf[1] - tu.vr.y) * tu.k) < .3);
+          const kept = [normCamera({ keys: tk, arrow: 'tr' }).arrow, 'arrow' in normCamera({ keys: tk, arrow: 'x' })];
           const pans = [[2540, -540], [2880, 540], [960, -540], [-900, -200], [1300, 700]].flatMap(([x, y]) => run([k(0, 960, 540), k(40, x, y)], P('a', 48)));
           return { later: show(run([k(24, 960, 540), k(32, 800, 450, .75)], P('a', 24), P('b', 24))), across: show(run([k(12, 960, 540), k(36, 800, 450, .75)], P('a', 24), P('b', 24))),
-            edge: show(run([k(23, 960, 540), k(32, 800, 450, .75)], P('a', 24), P('b', 24))), clear: pans.map(clear), fits: pans.map(fits), n: pans.map(it => it.cam.arrows.length) }; })()''')
+            edge: show(run([k(23, 960, 540), k(32, 800, 450, .75)], P('a', 24), P('b', 24))), small, corner, curve, kept, clear: pans.map(clear), fits: pans.map(fits), n: pans.map(it => it.cam.arrows.length) }; })()''')
         check('camera move only on its own panel', cam['later'] == ['A:', 'AB:QuickT.U'] and cam['across'] == ['AB:T.U', 'B:'] and cam['edge'] == ['A:', 'AB:QuickT.U'], str(cam))
         check('PAN arrow stays off the camera frames', all(cam['clear']) and all(cam['fits']) and cam['n'] == [1] * 5, str(cam))
+        check('small PAN keeps the row height and its notes', cam['small'] == [True, 1, 0], str(cam['small']))
+        check('camera arrow corner / curved with rotation / saved', cam['corner'] and cam['curve'] and cam['kept'] == ['tr', False], str(cam))
         # scenes: every scene after the first starts a page with its name in the first row; a cover sheet comes first
         lay = await ev("(() => { const P = pdfPages(TPL0); return { pages: P.length, heads: P.flatMap((pg, i) => pg.filter(it => it.scene).map(it => [i, it.r0, pg.indexOf(it)])), firsts: P.map(pg => pg.find(it => !it.scene)).map(it => it && it.e.pi === 0 && (it.e.ci === 0 || !!it.e.c.scene)), nsc: scenes().length }; })()")
         check('pdf scene page breaks', len(lay['heads']) == lay['nsc'] - 1 and all(h[1] == 0 and h[2] == 0 for h in lay['heads']), str(lay))

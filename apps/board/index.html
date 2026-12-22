@@ -96,7 +96,10 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .cambar{top:auto;bottom:10px;left:12px;right:12px;transform:none;margin-inline:auto;width:max-content;max-width:calc(100% - 24px);flex-wrap:wrap;justify-content:center;white-space:normal;box-sizing:border-box}
 .cambar .btn{padding:4px 9px}
 .cambar input[type=text]{width:7em;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--raise);font-size:12px}
+#camBar .cam-arrow{display:inline-flex;align-items:center;gap:5px;color:var(--mute);font-weight:500;white-space:nowrap}
+#camArrow{padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--raise);font-size:12px;color:var(--ink)}
 #camInfo{font-family:var(--f-num);color:var(--red)}
+@media (max-width:1180px){ #camBar{gap:6px 5px;padding-inline:8px} #camBar input[type=text]{width:5em} #camBar .btn{padding-inline:6px} #camArrow{padding-inline:2px} }
 .editbar{flex-wrap:nowrap;overflow-x:auto;z-index:4}
 .editbar span{font-family:var(--f-num)}
 #palBar{gap:10px}
@@ -413,7 +416,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
       <div class="selbar cambar editbar" id="selBar" role="toolbar" aria-label="投げ縄" hidden><span id="selCount">0本</span><button class="btn" id="selCopy" type="button" title="選択した線をコピー (Ctrl+C)">コピー</button><button class="btn" id="selPaste" type="button" title="コピーした線をこのパネルの同じ位置に貼り付け (Ctrl+V)">ペースト</button><button class="btn" id="selFlip" type="button" title="選択した線を左右反転">反転</button><button class="btn danger" id="selDel" type="button" title="選択した線を削除 (Delete)">削除</button><button class="btn" id="selNone" type="button" title="選択を解除 (Esc)">解除</button></div>
       <div class="selbar cambar editbar" id="bgBar" role="toolbar" aria-label="下絵" hidden><span id="bgInfo">下絵</span><button class="btn" id="bgLoad" type="button" title="画像ファイルを下絵として読み込む">読み込み</button><button class="btn" id="bgPaste" type="button" title="クリップボードの画像を下絵にする">クリップボード</button><button class="btn danger" id="bgDel" type="button" title="このパネルの下絵を削除">削除</button></div>
       <div class="selbar clipbar" id="clipBar" hidden><span id="clipName">音声</span><label class="size">音量<input id="clipGain" type="range" min="0" max="200" value="100"></label><output id="clipGainOut">100%</output><button class="btn" id="clipSplit" type="button" title="再生ヘッドの位置でこの音声を2つに分ける">分割</button><button class="btn danger" id="clipDel" type="button" title="この音声クリップを削除 (Delete)">削除</button><button class="btn" id="clipNone" type="button">閉じる</button></div>
-      <div class="selbar cambar" id="camBar" hidden><span id="camInfo" title="枠をドラッグで移動・角で拡大縮小・上の丸いつまみで回転(Shiftで15°ごと)。動かした時点にキーが打たれます。枠の外をドラッグすると紙が動きます">0+0</span><button class="btn" id="camKey" type="button" title="今の枠をこの時点のキーにする(止めにも使う)">◆ キー</button><button class="btn" id="camDelKey" type="button" title="この時点のキーを削除 (Delete)">キー削除</button><label class="chk" title="動き始めと終わりをゆっくりにする"><input type="checkbox" id="camEase">フェアリング</label><input type="text" id="camLabel" placeholder="表記(自動)" title="PDFに書く表記。空欄なら動きから自動(PAN・T.U・T.B・ROLL)" maxlength="20" autocomplete="off"><button class="btn danger" id="camClear" type="button" title="このカットのカメラワークを消す">消す</button></div>
+      <div class="selbar cambar" id="camBar" hidden><span id="camInfo" title="枠をドラッグで移動・角で拡大縮小・上の丸いつまみで回転(Shiftで15°ごと)。動かした時点にキーが打たれます。枠の外をドラッグすると紙が動きます">0+0</span><button class="btn" id="camKey" type="button" title="今の枠をこの時点のキーにする(止めにも使う)">◆ キー</button><button class="btn" id="camDelKey" type="button" title="この時点のキーを削除 (Delete)">キー削除</button><label class="chk" title="動き始めと終わりをゆっくりにする"><input type="checkbox" id="camEase">フェアリング</label><input type="text" id="camLabel" placeholder="表記(自動)" title="PDFに書く表記。空欄なら動きから自動(PAN・T.U・T.B・ROLL)" maxlength="20" autocomplete="off"><label class="cam-arrow" title="PDFの矢印をカメラの枠のどの角に沿って書くか(このカット全体)">矢印<select id="camArrow"><option value="">デフォルト</option><option value="tr">右上</option><option value="br">右下</option><option value="tl">左上</option><option value="bl">左下</option></select></label><button class="btn danger" id="camClear" type="button" title="このカットのカメラワークを消す">消す</button></div>
       <div class="selbar cambar editbar" id="toolBar" role="toolbar" aria-label="ツールの設定" hidden><span class="tb-name" id="tbName">ペン</span><label>太さ<input id="tbSize" type="range" min="0" max="1000"><output id="tbSizeOut"></output></label><span class="tb-curve" id="tbCurveBox" title="筆圧カーブ: 横が筆圧、縦が太さ。点をドラッグして形を変える(上にふくらませると軽い筆圧でも太くなる)">筆圧<svg id="tbCurve" viewBox="-6 -6 112 112" aria-label="筆圧カーブ"><path class="grid" d="M25 0V100M50 0V100M75 0V100M0 25H100M0 50H100M0 75H100M0 0H100V100H0Z"/><path class="diag" d="M0 100L100 0"/><path class="crv" id="tbCrv"/><circle r="6" data-k="0"/><circle r="6" data-k="1"/></svg><button class="btn" id="tbCurveReset" type="button" title="筆圧カーブを直線(初期)に戻す">直線</button></span><label title="線が手の動きに少し遅れてついてくることで、ぶれをならす。0で補正なし">手ぶれ補正<input id="tbStab" type="range" min="0" max="10" step="1"><output id="tbStabOut"></output></label><canvas id="tbPrev" width="300" height="108" title="試し描き(左から右へ筆圧を強くしていった線)"></canvas><button class="btn" id="tbCancel" type="button" title="バーを開く前の設定に戻す (Esc)">キャンセル</button><button class="btn primary" id="tbOk" type="button" title="この設定で確定してバーを閉じる">確定</button></div>
       <div class="selbar cambar editbar" id="palBar" role="toolbar" aria-label="色の変更" hidden><span class="pal-cmp" title="左: 今の色 / 右: 新しい色"><i id="palOld"></i><i id="palNew"></i></span><label>H<input id="palH" type="range" min="0" max="359" step="1"><output id="palHOut"></output></label><label>S<input id="palS" type="range" min="0" max="100" step="1"><output id="palSOut"></output></label><label>V<input id="palV" type="range" min="0" max="100" step="1"><output id="palVOut"></output></label><span id="palHex"></span><button class="btn" id="palReset" type="button" title="この色を最初の色に戻す(確定で反映)">初期の色</button><button class="btn" id="palCancel" type="button" title="変更をやめる (Esc)">キャンセル</button><button class="btn primary" id="palOk" type="button" title="この色でパレットを変える(プロジェクトに保存)">確定</button></div>
       <div class="selbar cambar editbar" id="panelBar" role="toolbar" aria-label="パネル" hidden><span id="panelInfo">パネル 1-1</span><button class="btn" id="nBefore" type="button" title="選んでいるパネルの前に白紙のパネルを追加">＋ 前に追加</button><button class="btn" id="nAfter" type="button" title="選んでいるパネルの後に白紙のパネルを追加">＋ 後に追加</button><button class="btn" id="nDup" type="button" title="選んでいるパネルを複製して後に追加">複製</button><button class="btn" id="nLeft" type="button" title="カットの中で前へ移動">← 前へ移動</button><button class="btn" id="nRight" type="button" title="カットの中で後へ移動">後へ移動 →</button><button class="btn danger" id="nDel" type="button" title="選んでいるパネルを削除">削除</button></div>
@@ -540,7 +543,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.24.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.25.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -628,7 +631,8 @@ const panelOff = (c, pi) => { let o = 0; for (let i = 0; i < pi; i++) o += c.pan
 
 /* ---------- paper (画用紙) and camera ----------
    panel.paper (optional): {x, y, w, h}, the drawable area in frame px. It always contains the screen (0,0)-(W,H).
-   cut.camera (optional): {keys:[{f, x, y, s, r}], ease, label}, shared by all panels of the cut.
+   cut.camera (optional): {keys:[{f, x, y, s, r}], ease, label, arrow?}, shared by all panels of the cut.
+   arrow = the frame corner the PDF's arrows follow ('tr' | 'br' | 'tl' | 'bl'; absent = chosen automatically).
    f = frame counted from the cut's start, (x, y) = centre of the 16:9 camera frame on the paper,
    s = frame width / 1920 (smaller = closer), r = clockwise rotation in degrees. Between keys the values are interpolated
    (linear, or eased in and out when `ease`); before the first / after the last key the camera holds. */
@@ -636,6 +640,8 @@ const SCREEN = Object.freeze({ x: 0, y: 0, w: W, h: H });
 const CAM0 = Object.freeze({ x: W / 2, y: H / 2, s: 1, r: 0 });
 const paperOf = p => (p && p.paper) || SCREEN;
 const isBigPaper = p => !!(p && p.paper);
+const CAM_CORNER = { tl: 0, tr: 1, br: 2, bl: 3 };   // index into camCorners()
+const camArrow = o => o && Object.hasOwn(CAM_CORNER, o.arrow) ? { arrow: o.arrow } : {};
 const camKeys = c => (c && c.camera && c.camera.keys) || [];
 const sameCam = (a, b) => !!a && !!b && Math.abs(a.x - b.x) < .01 && Math.abs(a.y - b.y) < .01 && Math.abs(a.s - b.s) < 1e-5 && Math.abs(a.r - b.r) < 1e-4;
 function camAt(cut, f){
@@ -685,7 +691,7 @@ function setCamKeys(cut, keys, base){
   keys = keys.filter((k, i) => i === 0 || k.f !== keys[i - 1].f);
   keys = keys.map(k => ({ f: k.f, ...roundCam(k) }));
   if (!keys.length || (keys.every(k => sameCam(k, CAM0)) && !(base && base.label))){ delete cut.camera; return; }
-  cut.camera = { keys, ease: !!(base && base.ease), label: (base && base.label) || '' };
+  cut.camera = { keys, ease: !!(base && base.ease), label: (base && base.label) || '', ...camArrow(base) };
 }
 
 /* ---------- tool settings (kept per device) ---------- */
@@ -1483,7 +1489,7 @@ function camUndo(redo){
 function setKeyAt(cut, f, cam){
   camEdit(cut, () => {
     const K = camKeys(cut).filter(k => k.f !== f); K.push({ f, ...roundCam(cam) }); K.sort((a, b) => a.f - b.f);
-    cut.camera = { keys: K, ease: !!(cut.camera && cut.camera.ease), label: (cut.camera && cut.camera.label) || '' };
+    cut.camera = { keys: K, ease: !!(cut.camera && cut.camera.ease), label: (cut.camera && cut.camera.label) || '', ...camArrow(cut.camera) };
   });
 }
 function delKeyAt(cut, f){
@@ -1509,11 +1515,16 @@ function renderCamUI(){
   $('#camEase').checked = !!(cam && cam.ease); $('#camEase').disabled = K.length < 2;
   const lab = $('#camLabel'); if (document.activeElement !== lab) lab.value = cam ? cam.label : '';
   lab.placeholder = (K.length > 1 && camLabel(K[0], K[K.length - 1])) || '表記(自動)'; lab.disabled = !K.length;
+  $('#camArrow').value = (cam && cam.arrow) || ''; $('#camArrow').disabled = K.length < 2;
   $('#camClear').disabled = !K.length;
 }
 $('#camKey').onclick = () => { const cc = camCtx(); if (cc) setKeyAt(cc.cut, cc.f, cc.cam); };
 $('#camDelKey').onclick = () => { const cc = camCtx(); if (cc && cc.key >= 0) delKeyAt(cc.cut, cc.f); };
 $('#camEase').onchange = e => { const cc = camCtx(); if (cc && cc.cut.camera) camEdit(cc.cut, () => { cc.cut.camera = { ...cc.cut.camera, ease: e.target.checked }; }); };
+$('#camArrow').onchange = e => {
+  const cc = camCtx(); if (cc && cc.cut.camera) camEdit(cc.cut, () => { const { arrow, ...c } = cc.cut.camera; cc.cut.camera = { ...c, ...camArrow({ arrow: e.target.value }) }; });
+  e.target.blur();   // so that the shortcut keys work again
+};
 $('#camLabel').addEventListener('input', e => { const cc = camCtx(); if (cc && cc.cut.camera){ cc.cut.camera.label = e.target.value.slice(0, 20); changed(); } });
 $('#camClear').onclick = () => { const cc = camCtx(); if (cc && cc.cut.camera){ camEdit(cc.cut, () => { delete cc.cut.camera; }); toast('このカットのカメラワークを消しました(Ctrl+Zで戻せます)'); } };
 for (const id of ['camKey', 'camDelKey', 'camClear']) $('#' + id).addEventListener('pointerdown', e => e.stopPropagation());
@@ -3505,7 +3516,7 @@ function normCamera(o){
     .map(k => ({ f: Math.max(0, Math.round(k.f)), x: q20(k.x), y: q20(k.y), s: clamp(Math.round(k.s * 1e4) / 1e4, .02, 20), r: finite(k.r) ? Math.round(k.r * 100) / 100 : 0 }))
     .sort((a, b) => a.f - b.f).filter((k, i, a) => i === 0 || k.f !== a[i - 1].f);
   if (!keys.length) return null;
-  return { keys, ease: !!o.ease, label: String(o.label || '').slice(0, 20) };
+  return { keys, ease: !!o.ease, label: String(o.label || '').slice(0, 20), ...camArrow(o) };
 }
 function normalizeAudio(au){
   const out = blankAudio(); if (!au || !Array.isArray(au.tracks)) return out;
@@ -3880,97 +3891,139 @@ function outerLines(A, B){
   }
   return out;
 }
-// How much of the drawing lies within 1 mm of a line (points given in mm from the picture's top-left corner).
-function inkNear(it, k, P, Q){
-  const st = artOf(it.e.p.id), dx = Q[0] - P[0], dy = Q[1] - P[1], L2 = dx * dx + dy * dy || 1; let n = 0;
+// How much of the drawing lies within 1 mm of a path (points given in mm from the picture's top-left corner).
+function inkNear(it, k, path){
+  const st = artOf(it.e.p.id); let n = 0;
   for (const layer of [st.line, st.fill]) for (const { p } of layer) for (let i = 0; i < p.length; i += 3){
-    const x = (p[i] - it.vr.x) * k - P[0], y = (p[i + 1] - it.vr.y) * k - P[1], t = clamp((x * dx + y * dy) / L2, 0, 1);
-    if (Math.hypot(x - t * dx, y - t * dy) < 1 + p[i + 2] * k) n++;
+    const x = (p[i] - it.vr.x) * k, y = (p[i + 1] - it.vr.y) * k, r = 1 + p[i + 2] * k;
+    for (let j = 1; j < path.length; j++){
+      const [ax, ay] = path[j - 1], dx = path[j][0] - ax, dy = path[j][1] - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+      if (Math.hypot(x - ax - t * dx, y - ay - t * dy) < r){ n++; break; }
+    }
   }
   return n;
 }
+const pathLen = p => p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0);
 /* Arrows and labels of a panel's camera move, in mm from the picture's top-left corner at scale k.
    PAN: along the outside of the two frames, on the side with less drawing under it (bottom / right when equal), the label
-   further out, so neither covers what the camera sees. ext = room they need outside the picture on each side.
-   T.U / T.B inside one frame: corner to corner (the corner that travels farthest). */
-const CAM_LANE = 5.2;
+   further out, so neither covers what the camera sees. ext = how far they reach outside the picture on each side.
+   T.U / T.B inside one frame: corner to corner (the corner that travels farthest).
+   With rotation the arrow is the curve that the corner really travels. camera.arrow fixes the corner for the whole cut. */
+const CAM_LANE = 6;
 function camArrows(it, k){
   const { keys, from, vr } = it, cut = it.e.c, K = camKeys(cut), w = vr.w * k, h = vr.h * k;
-  const pts = keys.map(q => camCorners(q).map(([x, y]) => [(x - vr.x) * k, (y - vr.y) * k]));
+  const mm = q => camCorners(q).map(([x, y]) => [(x - vr.x) * k, (y - vr.y) * k]), pts = keys.map(mm);
   const ext = { l: 0, t: 0, r: 0, b: 0 }, arrows = [], firstMove = K.findIndex((q, i) => i + 1 < K.length && !sameCam(q, K[i + 1]));
-  const m = measureCtx();
+  const m = measureCtx(), forced = cut.camera && cut.camera.arrow ? CAM_CORNER[cut.camera.arrow] : -1;
   const over = ps => { let l = 0, t = 0, r = 0, b = 0; for (const [x, y] of ps){ l = Math.max(l, -x); t = Math.max(t, -y); r = Math.max(r, x - w); b = Math.max(b, y - h); } return { l, t, r, b }; };
   for (let i = 0; i + 1 < keys.length; i++){
     const a = keys[i], b = keys[i + 1], A = pts[i], B = pts[i + 1]; if (sameCam(a, b)) continue;
     // the user's own label is written once per cut, at its first move
     const text = cut.camera.label ? (from + i === firstMove ? cut.camera.label : '') : camLabel(a, b);
     m.font = `700 28px ${UIF}`; const tw = m.measureText(text).width / 10;
-    const zoom = Math.abs(Math.log(b.s / a.s)) > .03, small = a.s < b.s ? a : b, big = small === a ? b : a;
+    const box = (x, y, rot) => { const c = Math.cos(rot), s = Math.sin(rot); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [x + c * p * tw / 2 - s * q * 1.5, y + s * p * tw / 2 + c * q * 1.5]); };
+    const add = (path, lab, n) => {
+      // the arrowhead is 0.7 mm to either side of the line
+      const v = over([...(lab ? box(lab.x, lab.y, lab.rot) : []), ...path, ...(n ? path.map(([x, y]) => [x + n[0] * .7, y + n[1] * .7]) : [])]);
+      for (const q of ['l', 't', 'r', 'b']) ext[q] = Math.max(ext[q], v[q]);
+      arrows.push({ path, P0: path[0], P1: path[path.length - 1], text, ...(lab || { x: 0, y: 0, rot: 0 }) });
+    };
+    const zoom = Math.abs(Math.log(b.s / a.s)) > .03, small = a.s < b.s ? a : b, big = small === a ? b : a, turn = Math.abs(b.r - a.r) > .5;
     const inside = zoom && camCorners(small).every(([x, y]) => insideCam(big, x, y, W * small.s * .15));
-    const lines = inside ? [] : outerLines(A, B);
-    if (!lines.length){
-      let P0 = camMid(A), P1 = camMid(B), best = -1;
-      if (zoom) for (const q of [2, 3, 1, 0]){ const d = Math.hypot(B[q][0] - A[q][0], B[q][1] - A[q][1]); if (d > best + .3){ best = d; P0 = A[q]; P1 = B[q]; } }
-      if (Math.hypot(P1[0] - P0[0], P1[1] - P0[1]) < 1.2){ P0 = camMid(A); P1 = camMid(B); }
+    // what corner q travels: a straight line, or a curve when the frame turns
+    const trail = q => {
+      if (!turn) return [A[q], B[q]];
+      const n = Math.ceil(clamp(Math.abs(b.r - a.r) / 3, 16, 240)), c2 = { camera: { keys: [{ ...a, f: 0 }, { ...b, f: n }] } };
+      return Array.from({ length: n + 1 }, (_, t) => mm(camAt(c2, t))[q]);
+    };
+    const ca = camMid(A), cb = camMid(B), cc = [(ca[0] + cb[0]) / 2, (ca[1] + cb[1]) / 2];
+    const taken = p => arrows.some(q => Math.hypot((q.P0[0] + q.P1[0] - p[0][0] - p[p.length - 1][0]) / 2, (q.P0[1] + q.P1[1] - p[0][1] - p[p.length - 1][1]) / 2) < 3);
+    let o = null;   // an arrow outside the frames: { path, n = direction away from them }
+    if (!inside && turn){
+      const cands = (forced >= 0 ? [forced] : [2, 3, 1, 0]).map(q => ({ path: trail(q) })).filter(c => pathLen(c.path) >= 1.2);
+      for (const c of cands){
+        const inF = ([x, y]) => [a, b].some(f => insideCam(f, x / k + vr.x, y / k + vr.y, -.3 / k));
+        c.cost = c.path.filter(inF).length / c.path.length * 1e4 + inkNear(it, k, c.path) + (taken(c.path) ? 1e6 : 0);
+        if (!o || c.cost < o.cost * .8) o = c;
+      }
+      if (o){
+        const P = o.path[0], Q = o.path[o.path.length - 1], len = Math.hypot(Q[0] - P[0], Q[1] - P[1]) || 1; let n = [-(Q[1] - P[1]) / len, (Q[0] - P[0]) / len];
+        const md = o.path[o.path.length >> 1]; if ((md[0] - cc[0]) * n[0] + (md[1] - cc[1]) * n[1] < 0) n = [-n[0], -n[1]];
+        const out = Math.max(...o.path.map(([x, y]) => (x - md[0]) * n[0] + (y - md[1]) * n[1]));
+        o.n = n; o.mid = [md[0] + n[0] * out, md[1] + n[1] * out];
+      }
+    } else if (!inside){
+      let lines = outerLines(A, B);
+      if (forced >= 0){
+        // the chosen corner's own line; it counts as an outer line only when it leaves both frames on one side
+        const [P0, P1] = trail(forced), dx = P1[0] - P0[0], dy = P1[1] - P0[1], len = Math.hypot(dx, dy) || 1;
+        const n = [[-dy / len, dx / len], [dy / len, -dx / len]].find(n => [...A, ...B].every(([x, y]) => (x - P0[0]) * n[0] + (y - P0[1]) * n[1] <= .02));
+        lines = n && len >= 1.2 ? [{ P0, P1, n }] : [];
+      }
+      for (const l of lines){
+        // near-level and near-upright arrows would lie on the frames' own edges, so they are moved out a little
+        const off = 1.6 * clamp(1 - Math.min(Math.abs(l.n[0]), Math.abs(l.n[1])) / .35, 0, 1), mv = P => [P[0] + l.n[0] * off, P[1] + l.n[1] * off];
+        l.path = [mv(l.P0), mv(l.P1)]; l.mid = [(l.path[0][0] + l.path[1][0]) / 2, (l.path[0][1] + l.path[1][1]) / 2];
+        l.cost = inkNear(it, k, l.path) + (taken(l.path) ? 1e6 : 0);
+      }
+      const pref = l => Math.abs(l.n[1]) > .02 ? l.n[1] : l.n[0];
+      lines.sort((p, q) => pref(q) - pref(p));
+      o = lines[1] && lines[1].cost < lines[0].cost * .8 ? lines[1] : lines[0];
+    }
+    if (!o){
+      let path = null, best = -1;
+      if (forced >= 0) path = trail(forced);
+      else if (zoom || turn) for (const q of [2, 3, 1, 0]){ const t = trail(q), d = pathLen(t); if (d > best + .3){ best = d; path = t; } }
+      if (!path || pathLen(path) < 1.2) path = [ca, cb];
       // the label goes beside the arrow, flipped to its left when it would run off the picture
-      const mx = (P0[0] + P1[0]) / 2, my = (P0[1] + P1[1]) / 2, left = mx + 1.2 + tw > w - .5;
-      arrows.push({ P0, P1, text, x: left ? Math.max(.5 + tw / 2, mx - 1.2 - tw / 2) : mx + 1.2 + tw / 2, y: my, rot: 0 });
+      const half = path.length >> 1, [mx, my] = path.length > 2 ? path[half] : [(path[0][0] + path[1][0]) / 2, (path[0][1] + path[1][1]) / 2];
+      const left = mx + 1.2 + tw > w - .5;
+      add(path, text ? { x: left ? Math.max(.5 + tw / 2, mx - 1.2 - tw / 2) : mx + 1.2 + tw / 2, y: my, rot: 0 } : null);
       continue;
     }
-    // near-level and near-upright arrows would lie on the frames' own edges, so they are moved out a little
-    for (const o of lines){
-      const off = 1.4 * clamp(1 - Math.min(Math.abs(o.n[0]), Math.abs(o.n[1])) / .35, 0, 1);
-      o.P0 = [o.P0[0] + o.n[0] * off, o.P0[1] + o.n[1] * off]; o.P1 = [o.P1[0] + o.n[0] * off, o.P1[1] + o.n[1] * off];
-      const mid = [(o.P0[0] + o.P1[0]) / 2, (o.P0[1] + o.P1[1]) / 2];
-      const taken = arrows.some(q => Math.hypot((q.P0[0] + q.P1[0]) / 2 - mid[0], (q.P0[1] + q.P1[1]) / 2 - mid[1]) < 3);
-      o.mid = mid; o.cost = inkNear(it, k, o.P0, o.P1) + (taken ? 1e6 : 0);
+    // label: on a level arrow in its middle, or before / after it when it is short; else outside it, level or turned
+    // along it; else in the strip just above / below the picture
+    const n = o.n, P0 = o.path[0], P1 = o.path[o.path.length - 1], at = (d, rot) => ({ x: o.mid[0] + n[0] * d, y: o.mid[1] + n[1] * d, rot });
+    let lab = null;
+    if (text && !turn && Math.abs(n[1]) > .985){
+      const dir = P1[0] > P0[0] ? 1 : -1, before = P0[0] - dir * (tw / 2 + 1), after = P1[0] + dir * (tw / 2 + 1), ok = x => x - tw / 2 >= 0 && x + tw / 2 <= w;
+      if (Math.abs(P1[0] - P0[0]) > tw + 8) lab = { x: o.mid[0], y: o.mid[1], rot: 0 };
+      else if (ok(before)) lab = { x: before, y: P0[1], rot: 0 };
+      else if (ok(after)) lab = { x: after, y: P1[1], rot: 0 };
     }
-    const pref = o => Math.abs(o.n[1]) > .02 ? o.n[1] : o.n[0];
-    lines.sort((p, q) => pref(q) - pref(p));
-    const o = lines[1] && lines[1].cost < lines[0].cost * .8 ? lines[1] : lines[0], n = o.n;
-    // label: level, else turned along the arrow, else in the strip just above / below the picture
-    const box = (x, y, rot) => { const c = Math.cos(rot), s = Math.sin(rot); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [x + c * p * tw / 2 - s * q * 1.5, y + s * p * tw / 2 + c * q * 1.5]); };
-    const at = (d, rot) => ({ x: o.mid[0] + n[0] * d, y: o.mid[1] + n[1] * d, rot });
-    let ang = Math.atan2(o.P1[1] - o.P0[1], o.P1[0] - o.P0[0]); if (ang > Math.PI / 2 + 1e-6) ang -= Math.PI; else if (ang <= -Math.PI / 2 + 1e-6) ang += Math.PI;
-    const up = n[1] < 0;
-    const cands = [at(Math.abs(n[0]) * tw / 2 + Math.abs(n[1]) * 1.5 + .7, 0), at(2.2, ang),
-      { x: clamp(o.mid[0], tw / 2, Math.max(tw / 2, w - tw / 2)), y: up ? -3.4 : h + 3.4, rot: 0 }];
-    const lab = !text ? null : cands.find(c => { const v = over(box(c.x, c.y, c.rot)); return Math.max(v.l, v.t, v.r, v.b) <= CAM_LANE; }) || cands[2];
-    // the arrowhead is 0.7 mm to either side of the line
-    const v = over([...(lab ? box(lab.x, lab.y, lab.rot) : []), ...[o.P0, o.P1].flatMap(([x, y]) => n[0] || n[1] ? [[x, y], [x + n[0] * .7, y + n[1] * .7]] : [[x, y]])]);
-    for (const q of ['l', 't', 'r', 'b']) ext[q] = Math.max(ext[q], v[q]);
-    arrows.push({ P0: o.P0, P1: o.P1, text, ...(lab || { x: 0, y: 0, rot: 0 }) });
+    if (text && !lab){
+      let ang = Math.atan2(P1[1] - P0[1], P1[0] - P0[0]); if (ang > Math.PI / 2 + 1e-6) ang -= Math.PI; else if (ang <= -Math.PI / 2 + 1e-6) ang += Math.PI;
+      const cands = [at(Math.abs(n[0]) * tw / 2 + Math.abs(n[1]) * 1.5 + .7, 0), at(2.2, ang),
+        { x: clamp(o.mid[0], tw / 2, Math.max(tw / 2, w - tw / 2)), y: n[1] < 0 ? -3.4 : h + 3.4, rot: 0 }];
+      lab = cands.find(c => { const v = over(box(c.x, c.y, c.rot)); return Math.max(v.l, v.t, v.r, v.b) <= CAM_LANE; }) || cands[2];
+    }
+    add(o.path, lab, n);
   }
   return { pts, arrows, ext };
 }
 /* Normally one row per panel. The picture shows the panel's paper, grown to take in the camera frames drawn on it
-   (pdfKeys), at the screen's scale on the sheet: a tall picture runs down over several rows; a wide one extends over
-   the note columns (up to 秒) and its notes go in an extra row below. Rows of one panel never split across pages.
-   Room for a PAN arrow outside the picture is taken from the cell, shrinking the picture slightly when there is none. */
+   (pdfKeys), at the screen's scale on the sheet: a tall picture runs down over several rows; one a little wider than the
+   画面 column (up to PIC_OVER) simply runs over into the notes; a wider one extends over the note columns (up to 秒) and
+   its notes go in an extra row below. Rows of one panel never split across pages.
+   PAN arrows outside the picture may run over the cell's lines, so they never make the picture smaller. */
+const PIC_OVER = 1.15;
 function pdfItem(e, G, maxRows = PDF_ROWS){
   const pg = paperOf(e.p), hasText = !!(e.p.action.trim() || e.p.dialogue.trim());
   const { from, keys: shown } = pdfKeys(e);
   let x0 = pg.x, y0 = pg.y, x1 = pg.x + pg.w, y1 = pg.y + pg.h;
   for (const k of shown) for (const [x, y] of camCorners(k)){ x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-  const pad = shown.length && (x0 < pg.x || y0 < pg.y || x1 > pg.x + pg.w || y1 > pg.y + pg.h) ? 12 : 0;
-  const vr = { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad };
+  // a little air beyond frames that stick out of the paper, on the sides where they do
+  const L = x0 < pg.x ? 12 : 0, R = x1 > pg.x + pg.w ? 12 : 0, U = y0 < pg.y ? 12 : 0, D = y1 > pg.y + pg.h ? 12 : 0;
+  const vr = { x: x0 - L, y: y0 - U, w: x1 - x0 + L + R, h: y1 - y0 + U + D };
   const maxW = G.colX[4] - G.colX[1] - 2 * G.pad;
   // rows the picture needs at the screen's scale; a wide picture shrinks to fit the width but never grows taller
   const need = Math.max(1, Math.ceil(vr.h / H - .15));
   const fit = rows => Math.min(G.picW / W, maxW / vr.w, (G.rowH * Math.min(rows, need) - 2 * G.pad) / vr.h);
-  let k = fit(maxRows), wide = vr.w * k > G.picW + .01;
-  if (wide && hasText){ k = fit(maxRows - 1); wide = vr.w * k > G.picW + .01; }
+  let k = fit(maxRows), wide = vr.w * k > G.picW * PIC_OVER + .01;
+  if (wide && hasText){ k = fit(maxRows - 1); wide = vr.w * k > G.picW * PIC_OVER + .01; }
   const picRows = clamp(Math.ceil((vr.h * k + 2 * G.pad) / G.rowH - 1e-6), 1, maxRows);
   const it = { e, pg, vr, keys: shown, from, wide, picRows, cam: null };
-  if (shown.length){
-    const k0 = k, availW = wide ? maxW : G.colW[1] - 2 * G.pad, availH = G.rowH * picRows - 2 * G.pad;
-    it.cam = camArrows(it, k);
-    for (let i = 0; i < 4; i++){
-      const x = it.cam.ext, k1 = Math.min(k0, (availW - x.l - x.r) / vr.w, (availH - x.t - x.b) / vr.h);
-      if (Math.abs(k1 - k) < 1e-7) break;
-      k = k1; it.cam = camArrows(it, k);
-    }
-  }
+  if (shown.length) it.cam = camArrows(it, k);
   const noteRow = wide && hasText ? picRows : 0;
   return Object.assign(it, { k, pw: vr.w * k, ph: vr.h * k, noteRow, n: Math.max(picRows, noteRow + (noteRow ? 1 : 0)) });
 }
@@ -3994,11 +4047,13 @@ function pdfPages(T){
   if (cur.length) pages.push(cur);
   return pages;
 }
-// One path for shaft and head, so that a translucent arrow has no darker overlap.
-function arrowTo(c, x0, y0, x1, y1, head){
-  const a = Math.atan2(y1 - y0, x1 - x0), b = head * Math.cos(.42);
-  c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1 - b * Math.cos(a), y1 - b * Math.sin(a)); c.stroke();
-  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x1 - head * Math.cos(a - .42), y1 - head * Math.sin(a - .42)); c.lineTo(x1 - head * Math.cos(a + .42), y1 - head * Math.sin(a + .42)); c.closePath(); c.fill();
+// The shaft stops at the base of the head, so that a translucent arrow has no darker overlap.
+function arrowTo(c, path, head){
+  const end = path[path.length - 1], b = head * Math.cos(.42); let i = path.length - 2;
+  while (i > 0 && Math.hypot(end[0] - path[i][0], end[1] - path[i][1]) < b) i--;
+  const a = Math.atan2(end[1] - path[i][1], end[0] - path[i][0]);
+  c.beginPath(); path.slice(0, i + 1).forEach(([x, y], j) => j ? c.lineTo(x, y) : c.moveTo(x, y)); c.lineTo(end[0] - b * Math.cos(a), end[1] - b * Math.sin(a)); c.stroke();
+  c.beginPath(); c.moveTo(end[0], end[1]); for (const d of [-.42, .42]) c.lineTo(end[0] - head * Math.cos(a + d), end[1] - head * Math.sin(a + d)); c.closePath(); c.fill();
 }
 // Camera frames (one rectangle per key, A, B, ...), arrows between them and PAN / T.U / T.B / ROLL or the user's label.
 // Frames and arrows are half transparent so that the drawing shows through; the letters stay solid to be readable.
@@ -4011,7 +4066,7 @@ function drawPdfCamera(c, items){
     c.translate(it.px, it.py); c.strokeStyle = CAMRED; c.fillStyle = CAMRED; c.lineJoin = 'round';
     c.globalAlpha = PDF_CAM_ALPHA;
     for (const cs of pts){ c.lineWidth = .35; polyPath(c, cs); c.stroke(); }
-    for (const { P0, P1 } of arrows) if (Math.hypot(P1[0] - P0[0], P1[1] - P0[1]) >= 1.2){ c.lineWidth = .3; arrowTo(c, P0[0], P0[1], P1[0], P1[1], 1.6); }
+    for (const { path } of arrows) if (pathLen(path) >= 1.2){ c.lineWidth = .3; arrowTo(c, path, 1.6); }
     c.globalAlpha = 1;
     if (multi) pts.forEach((cs, i) => { c.font = `700 3px ${MONOF}`; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(keyName(it.from + i), cs[0][0] + .8, cs[0][1] + .6); });
     for (const { text, x, y, rot } of arrows){
@@ -4079,11 +4134,11 @@ function renderPdfPage(T, items, pageNo, pageCount, dpi, opt = {}){
     }
     // picture: the panel's whole paper at the sheet's scale, centred in the 画面 column (a wide paper starts at the
     // column's left margin and runs over the note columns; white covers the rules under it)
-    const x = it.cam ? it.cam.ext : { l: 0, t: 0, r: 0, b: 0 }, fw = it.pw + x.l + x.r, fh = it.ph + x.t + x.b;
-    const px = (it.wide ? colX[1] + G.pad : colX[1] + (colW[1] - Math.max(G.picW, fw)) / 2) + x.l, py = y + (rowH * it.picRows - fh) / 2 + x.t;
+    const px = it.wide ? colX[1] + G.pad : colX[1] + (colW[1] - G.picW) / 2, slack = Math.max(0, rowH * it.picRows - it.ph) / 2;
+    // centred in its rows, moved away from an arrow below / above it as far as the rows allow
+    const py = y + slack + (it.cam ? clamp(it.cam.ext.t - it.cam.ext.b, -slack, slack) : 0);
     it.px = px; it.py = py;
     c.fillStyle = '#fff'; c.fillRect(px, py, it.pw, it.ph);
-    if (it.wide) c.fillRect(px - x.l + .2, py - x.t + .2, fw - .4, fh - .4);   // room for a PAN arrow over the note columns
     c.save(); c.beginPath(); c.rect(px, py, it.pw, it.ph); c.clip(); c.translate(px - it.vr.x * it.k, py - it.vr.y * it.k); renderArtTo(c, artOf(e.p.id), it.k); c.restore();
     if (!sameRect(it.vr, it.pg)){ c.save(); c.lineWidth = .15; c.strokeStyle = '#9aa4ae'; c.strokeRect(px + (it.pg.x - it.vr.x) * it.k, py + (it.pg.y - it.vr.y) * it.k, it.pg.w * it.k, it.pg.h * it.k); c.restore(); }
     c.lineWidth = .25; c.strokeStyle = rule; c.strokeRect(px, py, it.pw, it.ph);
@@ -4092,8 +4147,10 @@ function renderPdfPage(T, items, pageNo, pageCount, dpi, opt = {}){
     for (const [col, text] of [[2, e.p.action], [3, e.p.dialogue]]){
       if (!text.trim()) continue;
       c.fillStyle = ink; c.textAlign = 'left'; c.textBaseline = 'top';
-      const ft = fitText(c, text.trim(), face, T.font.size, Math.max(1, colW[col] - 4), th - 4);
-      ft.lines.forEach((l, i) => c.fillText(l, colX[col] + 2, ty + 2.4 + i * ft.lh));
+      // a picture that runs over into this column pushes the notes aside
+      const tx = Math.max(colX[col] + 2, it.noteRow ? 0 : Math.min(px + it.pw + 1, colX[col] + colW[col] / 2));
+      const ft = fitText(c, text.trim(), face, T.font.size, Math.max(1, colX[col] + colW[col] - 2 - tx), th - 4);
+      ft.lines.forEach((l, i) => c.fillText(l, tx, ty + 2.4 + i * ft.lh));
     }
     // 秒 is written once per cut, on its last panel; the page total adds up only what is written on this page
     const sx = colX[4] + colW[4] / 2; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
